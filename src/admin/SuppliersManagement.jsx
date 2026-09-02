@@ -217,7 +217,7 @@ export function SuppliersManagement() {
                     </button>
                     <button
                       onClick={() => handleDelete(supplier.id)}
-                      className="text-red-600 hover:text-red-800"
+                      className="text-primary hover:text-primary/75"
                       title="Delete"
                     >
                       <Trash2 size={18} />

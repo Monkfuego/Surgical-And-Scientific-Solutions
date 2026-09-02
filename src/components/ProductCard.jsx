@@ -29,25 +29,25 @@ export default function ProductCard({ product }) {
   };
 
   return (
-    <Link to={`/products/${slug}`} className="group relative flex flex-col rounded-lg bg-card overflow-hidden shadow-sm hover:shadow-md transition-all duration-300">
+    <Link to={`/products/${slug}`} className="group relative flex flex-col bg-card overflow-hidden shadow-sm hover:shadow-md transition-all duration-300">
       <div className="relative aspect-[4/3] bg-muted overflow-hidden">
         {product.image ? (
           <Image src={product.image} alt={product.name} className="h-full w-full transition-transform duration-500 group-hover:scale-105" fittingType="fill" />
         ) : (
           <div className="h-full w-full grid place-items-center text-muted-foreground/40 label-caps">{cat?.short || "SSS"}</div>
         )}
-        <span className="absolute top-3 left-3 label-caps bg-background/90 backdrop-blur px-2 py-1 rounded text-foreground/70">{cat?.short}</span>
-        {product.availability === "In Stock" && (
-          <span className="absolute top-3 right-3 flex items-center gap-1.5 label-caps bg-primary/90 text-primary-foreground px-2 py-1 rounded">
-            <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
-            In Stock
-          </span>
-        )}
+        <span className="absolute top-3 left-3 label-caps bg-background/90 backdrop-blur px-2 py-1 text-foreground/70">{cat?.short}</span>
       </div>
 
       <div className="flex flex-1 flex-col p-4">
         <h3 className="font-display font-semibold text-sm text-primary leading-snug line-clamp-2 group-hover:text-accent transition-colors">{product.name}</h3>
         {product.subcategory && <p className="mt-1 text-xs text-muted-foreground line-clamp-1">{product.subcategory}</p>}
+        {product.availability === "In Stock" && (
+          <span className="mt-2 inline-flex w-fit items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-emerald-700">
+            <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500" />
+            In Stock
+          </span>
+        )}
         <div className="mt-auto pt-4 flex items-center justify-between">
           <span className="text-xs font-medium text-foreground/50">{product.pack_size ? `${product.pack_size}` : "\u00A0"}</span>
           <button type="button" onClick={handleAddToCart} className="inline-flex items-center gap-1 rounded-md bg-accent/10 px-2.5 py-1.5 text-[10px] font-semibold text-accent hover:bg-accent hover:text-primary transition-colors">

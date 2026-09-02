@@ -1,4 +1,6 @@
 import { getHeroImages, saveHeroImages } from '../lib/heroImages';
+import { CATEGORIES } from '../lib/categories';
+import { getCategories, normalizeCategory, saveCategories } from '../lib/categoryStore';
 
 /**
  * Admin API Client
@@ -19,13 +21,7 @@ const notifyProductsUpdated = () => {
   if (typeof window !== 'undefined') window.dispatchEvent(new Event('sss-products-updated'));
 };
 
-const DEFAULT_CATEGORIES = [
-  { id: 'cat-1', name: 'Patient Care', slug: 'patient-care', description: 'Patient assessment and care equipment' },
-  { id: 'cat-2', name: 'Surgical Instruments', slug: 'surgical-instruments', description: 'Precision surgical tools and instruments' },
-  { id: 'cat-3', name: 'Hospital Garments', slug: 'hospital-garments', description: 'Protective garments and disposables' },
-  { id: 'cat-4', name: 'Sterilization', slug: 'sterilization', description: 'Sterilization and infection control products' },
-  { id: 'cat-5', name: 'Chemicals', slug: 'chemicals', description: 'Clinical and laboratory chemicals' },
-];
+const DEFAULT_CATEGORIES = CATEGORIES.map((category, index) => normalizeCategory({ ...category, id: `cat-${index + 1}` }));
 
 const DEFAULT_SUPPLIERS = [
   { id: 'sup-1', name: 'Medline Labs', company: 'Medline Labs', email: 'sales@medlinelabs.com', phone: '+91 99880 11223', address: 'Bengaluru', tax_id: 'TAX-ML-101', payment_terms: 'Net 30' },
@@ -109,7 +105,7 @@ const writeStorage = (key, value) => {
 };
 
 const ensureSeedStorage = () => {
-  const categories = readStorage(STORAGE_KEYS.categories, DEFAULT_CATEGORIES);
+  const categories = getCategories();
   const suppliers = readStorage(STORAGE_KEYS.suppliers, DEFAULT_SUPPLIERS);
   const products = readStorage(STORAGE_KEYS.products, DEFAULT_PRODUCTS);
   return { categories, suppliers, products };
@@ -134,6 +130,27 @@ const mockApiFetch = async (endpoint, options = {}) => {
 
   if (path === '/categories') {
     if (options.method === 'GET') return { data: categories };
+    if (options.method === 'POST') {
+      const body = JSON.parse(options.body || '{}');
+      const next = normalizeCategory({ ...body, id: `cat-${Date.now()}` });
+      const updated = [...categories, next];
+      saveCategories(updated);
+      return { data: next };
+    }
+  }
+
+  if (path.startsWith('/categories/')) {
+    const id = path.split('/').pop();
+    if (options.method === 'PUT') {
+      const body = JSON.parse(options.body || '{}');
+      const updated = categories.map((category) => category.id === id ? normalizeCategory({ ...category, ...body, id }) : category);
+      saveCategories(updated);
+      return { data: updated.find((category) => category.id === id) };
+    }
+    if (options.method === 'DELETE') {
+      saveCategories(categories.filter((category) => category.id !== id));
+      return { data: { deleted: true } };
+    }
   }
 
   if (path === '/admin/suppliers') {
@@ -384,7 +401,15 @@ export const productsAPI = {
 };
 
 export const categoriesAPI = {
-  getAll: () => apiFetch('/categories'),
+  getAll: async () => {
+    const response = await apiFetch('/categories');
+    return Array.isArray(response?.data) && response.data.length
+      ? response
+      : { data: getCategories() };
+  },
+  create: (data) => apiFetch('/categories', { method: 'POST', body: JSON.stringify(data) }),
+  update: (id, data) => apiFetch(`/categories/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
+  delete: (id) => apiFetch(`/categories/${id}`, { method: 'DELETE' }),
 };
 
 export const heroAPI = {

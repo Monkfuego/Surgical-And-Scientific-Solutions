@@ -4,26 +4,26 @@
 
 @layer base {
   :root {
-    --background: 48 80% 98%;
+    --background: 0 0% 100%;
     --foreground: 0 0% 20%;
     --card: 0 0% 100%;
     --card-foreground: 0 0% 20%;
     --popover: 0 0% 100%;
     --popover-foreground: 0 0% 20%;
-    --primary: 0 59% 41%;
-    --primary-foreground: 48 80% 98%;
-    --secondary: 39 47% 94%;
+    --primary: 344 51.3% 15.3%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 30 33% 97%;
     --secondary-foreground: 0 0% 20%;
-    --muted: 39 47% 94%;
+    --muted: 30 20% 96%;
     --muted-foreground: 0 0% 45%;
     --accent: 30 53% 64%;
     --accent-foreground: 0 0% 20%;
-    --destructive: 0 84% 60%;
-    --destructive-foreground: 48 80% 98%;
-    --border: 39 30% 88%;
-    --input: 39 30% 88%;
-    --ring: 0 59% 41%;
-    --chart-1: 0 59% 41%;
+    --destructive: 344 51.3% 15.3%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 30 18% 89%;
+    --input: 30 18% 89%;
+    --ring: 344 51.3% 15.3%;
+    --chart-1: 344 51.3% 15.3%;
     --chart-2: 30 53% 64%;
     --chart-3: 39 47% 94%;
     --chart-4: 0 0% 20%;
@@ -33,10 +33,10 @@
     --font-body: "Source Sans 3", ui-sans-serif, system-ui, sans-serif;
     --font-display: "Merriweather", ui-serif, Georgia, serif;
     --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
-    --sidebar-background: 39 47% 94%;
+    --sidebar-background: 0 0% 100%;
     --sidebar-foreground: 0 0% 20%;
-    --sidebar-primary: 0 59% 41%;
-    --sidebar-primary-foreground: 48 80% 98%;
+    --sidebar-primary: 344 51.3% 15.3%;
+    --sidebar-primary-foreground: 0 0% 100%;
     --sidebar-accent: 30 53% 64%;
     --sidebar-accent-foreground: 0 0% 20%;
     --sidebar-border: 39 30% 88%;
@@ -44,13 +44,13 @@
   }
 
   .dark {
-    --background: 0 20% 10%;
+    --background: 0 15% 7%;
     --foreground: 48 30% 95%;
     --card: 0 20% 13%;
     --card-foreground: 48 30% 95%;
     --popover: 0 20% 13%;
     --popover-foreground: 48 30% 95%;
-    --primary: 0 59% 55%;
+    --primary: 344 51.3% 25%;
     --primary-foreground: 48 80% 98%;
     --secondary: 0 20% 18%;
     --secondary-foreground: 48 30% 95%;
@@ -62,8 +62,8 @@
     --destructive-foreground: 48 80% 98%;
     --border: 0 15% 22%;
     --input: 0 15% 22%;
-    --ring: 0 59% 55%;
-    --chart-1: 0 59% 55%;
+    --ring: 344 51.3% 25%;
+    --chart-1: 344 51.3% 25%;
     --chart-2: 30 53% 64%;
     --chart-3: 39 47% 94%;
     --chart-4: 48 30% 95%;
@@ -113,6 +113,44 @@
 @keyframes line-sweep {
   from { transform: scaleX(0); }
   to { transform: scaleX(1); }
+}
+@keyframes supply-card-enter {
+  from { opacity: 0; transform: translateY(22px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.animate-supply-card {
+  animation: supply-card-enter 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes supply-reveal-left {
+  from { opacity: 0; transform: translate3d(-42px, 24px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+@keyframes supply-reveal-right {
+  from { opacity: 0; transform: translate3d(42px, 24px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+.supply-reveal {
+  opacity: 0;
+  will-change: opacity, transform;
+}
+.supply-reveal.is-visible {
+  animation-duration: 0.75s;
+  animation-fill-mode: both;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+.supply-reveal.is-visible.from-left {
+  animation-name: supply-reveal-left;
+}
+.supply-reveal.is-visible.from-right {
+  animation-name: supply-reveal-right;
+}
+@media (prefers-reduced-motion: reduce) {
+  .supply-reveal,
+  .supply-reveal.is-visible {
+    opacity: 1;
+    animation: none;
+    transform: none;
+  }
 }
 @keyframes fade-up {
   from { opacity: 0; transform: translateY(16px); }

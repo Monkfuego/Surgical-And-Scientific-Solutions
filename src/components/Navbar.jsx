@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import { Menu, X, Search, ChevronDown, Phone, ShoppingCart, LogIn, UserPlus, LogOut, ShieldCheck } from "lucide-react";
-import { CATEGORIES } from "@/lib/categories";
+import { useCategories } from "@/hooks/useCategories";
 import { useAuth } from "@/lib/AuthContext";
 import { useCart } from "@/lib/cartContext";
 import { useProducts } from "@/hooks/useProducts";
@@ -15,6 +15,7 @@ export default function Navbar() {
   const { user, isAuthenticated, isAdmin, logout } = useAuth();
   const { buyCount } = useCart();
   const { data: products = [] } = useProducts();
+  const categories = useCategories();
   const navigate = useNavigate();
   const location = useLocation();
   const suggestions = searchQuery.trim().length < 1 ? [] : products
@@ -98,7 +99,7 @@ export default function Navbar() {
                   Categories
                   <ChevronDown className={`h-3.5 w-3.5 transition-transform ${megaOpen ? "rotate-180" : ""}`} />
                 </button>
-                {megaOpen && <MegaMenu />}
+                {megaOpen && <MegaMenu categories={categories} />}
               </div>
 
               {navLinks.slice(2).map((l) => (
@@ -199,7 +200,7 @@ export default function Navbar() {
                   <Link key={l.to} to={l.to} className="block px-3 py-2.5 text-sm font-medium text-foreground/80 hover:bg-muted rounded-md">{l.label}</Link>
                 ))}
                 <div className="px-3 pt-4 pb-1 label-caps text-muted-foreground">Categories</div>
-                {CATEGORIES.map((c) => (
+                {categories.map((c) => (
                   <Link key={c.slug} to={`/products?category=${c.slug}`} className="block px-3 py-2 text-sm text-foreground/70 hover:bg-muted rounded-md">{c.name}</Link>
                 ))}
               </nav>
@@ -238,8 +239,9 @@ function NavLink({ to, label, active }) {
   );
 }
 
-function MegaMenu() {
-  const cols = [CATEGORIES.slice(0, 3), CATEGORIES.slice(3, 6), CATEGORIES.slice(6, 9)];
+function MegaMenu({ categories }) {
+  const columnCount = Math.max(1, Math.ceil(categories.length / 3));
+  const cols = Array.from({ length: columnCount }, (_, index) => categories.slice(index * 3, index * 3 + 3));
   return (
     <div className="absolute left-1/2 top-full -translate-x-1/2 pt-2 w-[min(92vw,64rem)]">
       <div className="rounded-lg border border-border bg-popover shadow-2xl overflow-hidden">

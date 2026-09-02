@@ -18,7 +18,7 @@ import RequestQuote from '@/pages/RequestQuote';
 import Login from '@/pages/Login';
 import Register from '@/pages/Register';
 import Cart from '@/pages/Cart';
-import { AdminLayout, Dashboard, SuppliersManagement, ProductsManagement, HeroManagement, CartsManagement } from '@/admin';
+import { AdminLayout, Dashboard, SuppliersManagement, ProductsManagement, HeroManagement, CartsManagement, CategoriesManagement } from '@/admin';
 
 const AuthenticatedApp = () => {
   const { isLoadingAuth, isLoadingPublicSettings, authError, navigateToLogin, user } = useAuth();
@@ -49,6 +49,7 @@ const AuthenticatedApp = () => {
           <Route path="/admin" element={<Dashboard />} />
           <Route path="/admin/suppliers" element={<SuppliersManagement />} />
           <Route path="/admin/products" element={<ProductsManagement />} />
+          <Route path="/admin/categories" element={<CategoriesManagement />} />
           <Route path="/admin/hero" element={<HeroManagement />} />
           <Route path="/admin/carts" element={<CartsManagement />} />
         </Route>

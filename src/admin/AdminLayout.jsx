@@ -1,6 +1,6 @@
 import React from 'react';
 import { Outlet, Link, useLocation } from 'react-router-dom';
-import { LogOut, LayoutDashboard, Package, Settings, Menu, X, ArrowLeft, Image, ShoppingCart } from 'lucide-react';
+import { LogOut, LayoutDashboard, Package, Settings, Menu, X, ArrowLeft, Image, ShoppingCart, Tags } from 'lucide-react';
 import { Button } from '../components/ui/button';
 import { useAuth } from '../lib/AuthContext';
 
@@ -17,6 +17,7 @@ export function AdminLayout() {
     { path: '/admin', icon: LayoutDashboard, label: 'Dashboard' },
     { path: '/admin/suppliers', icon: Settings, label: 'Suppliers' },
     { path: '/admin/products', icon: Package, label: 'Products' },
+    { path: '/admin/categories', icon: Tags, label: 'Categories' },
     { path: '/admin/hero', icon: Image, label: 'Hero Images' },
     { path: '/admin/carts', icon: ShoppingCart, label: 'Active Carts' },
   ];

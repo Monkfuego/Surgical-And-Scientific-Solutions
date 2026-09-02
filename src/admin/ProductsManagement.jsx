@@ -347,7 +347,7 @@ export function ProductsManagement() {
                   <td className="px-4 py-3">{product.stock_quantity}</td>
                   <td className="px-4 py-3">
                     <span className={`px-2 py-1 rounded text-xs font-medium ${
-                      product.active ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'
+                      product.active ? 'bg-green-100 text-green-800' : 'bg-primary/10 text-primary'
                     }`}>
                       {product.active ? 'Active' : 'Inactive'}
                     </span>
@@ -361,7 +361,7 @@ export function ProductsManagement() {
                     </button>
                     <button
                       onClick={() => handleDelete(product.id)}
-                      className="text-red-600 hover:text-red-800"
+                      className="text-primary hover:text-primary/75"
                     >
                       <Trash2 size={16} />
                     </button>
@@ -594,7 +594,7 @@ function ProductForm({
                   <button
                     type="button"
                     onClick={() => onRemoveTier(idx)}
-                    className="text-red-600 hover:text-red-800"
+                    className="text-primary hover:text-primary/75"
                   >
                     <X size={18} />
                   </button>
@@ -665,7 +665,7 @@ function ProductForm({
                 <button
                   type="button"
                   onClick={() => onRemoveAttribute(idx)}
-                  className="text-red-600 hover:text-red-800"
+                  className="text-primary hover:text-primary/75"
                 >
                   <X size={18} />
                 </button>

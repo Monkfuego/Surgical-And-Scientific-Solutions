@@ -12,7 +12,9 @@ export default function Home() {
   const { data: products = [], isLoading } = useProducts();
   const [heroImages, setHeroImages] = React.useState(getHeroImages);
   const [heroIndex, setHeroIndex] = React.useState(0);
+  const [visibleSupplyItems, setVisibleSupplyItems] = React.useState(() => new Set());
   const featured = products.filter((p) => p.featured).slice(0, 8);
+  const supplyObserver = React.useRef(null);
 
   React.useEffect(() => {
     const refresh = () => {
@@ -28,6 +30,32 @@ export default function Home() {
     const timer = window.setInterval(() => setHeroIndex((index) => (index + 1) % heroImages.length), 5000);
     return () => window.clearInterval(timer);
   }, [heroImages.length]);
+
+  React.useEffect(() => {
+    const observedItems = document.querySelectorAll("[data-supply-reveal]");
+    if (!("IntersectionObserver" in window)) {
+      setVisibleSupplyItems(new Set(CATEGORIES.map((cat) => cat.slug)));
+      return undefined;
+    }
+
+    supplyObserver.current = new IntersectionObserver((entries) => {
+      const newlyVisible = entries.filter((entry) => entry.isIntersecting).map((entry) => entry.target.dataset.supplyReveal);
+      if (newlyVisible.length) {
+        setVisibleSupplyItems((current) => {
+          const next = new Set(current);
+          newlyVisible.forEach((slug) => next.add(slug));
+          return next;
+        });
+        newlyVisible.forEach((slug) => {
+          const item = document.querySelector(`[data-supply-reveal="${slug}"]`);
+          if (item) supplyObserver.current?.unobserve(item);
+        });
+      }
+    }, { threshold: 0.16, rootMargin: "0px 0px -8% 0px" });
+
+    observedItems.forEach((item) => supplyObserver.current.observe(item));
+    return () => supplyObserver.current?.disconnect();
+  }, []);
 
   return (
     <div>
@@ -77,38 +105,6 @@ export default function Home() {
         </div>
       </section>
 
-      {/* WHAT WE SUPPLY — category cards */}
-      <Section eyebrow="What We Supply" title="A complete healthcare supply range">
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-          {CATEGORIES.map((cat, i) => (
-            <Link
-              key={cat.slug}
-              to={`/products?category=${cat.slug}`}
-              className="group relative flex flex-col rounded-lg bg-card overflow-hidden hover:shadow-md transition-all duration-300 animate-fade-up"
-              style={{ animationDelay: `${i * 0.04}s` }}
-            >
-              <div className="relative aspect-[4/3] bg-muted overflow-hidden">
-                <Image
-                  src={categoryImage(cat.slug)}
-                  alt={cat.name}
-                  className="h-full w-full transition-transform duration-500 group-hover:scale-105"
-                  fittingType="fill"
-                />
-              </div>
-              <div className="p-4">
-                <h3 className="font-display font-semibold text-sm text-primary group-hover:text-accent transition-colors leading-snug">
-                  {cat.name}
-                </h3>
-                <p className="mt-1 text-xs text-muted-foreground line-clamp-2">{cat.tagline}</p>
-                <span className="mt-3 inline-flex items-center gap-1 label-caps text-accent">
-                  Explore <ArrowRight className="h-3 w-3" />
-                </span>
-              </div>
-            </Link>
-          ))}
-        </div>
-      </Section>
-
       {/* FEATURED PRODUCTS */}
       <Section eyebrow="Our Product Range" title="Featured products" link={{ to: "/products", label: "View all products" }}>
         {isLoading ? (
@@ -116,12 +112,48 @@ export default function Home() {
         ) : featured.length === 0 ? (
           <EmptyState />
         ) : (
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+          <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4">
             {featured.map((p) => (
               <ProductCard key={p.id} product={p} />
             ))}
           </div>
         )}
+      </Section>
+
+      {/* WHAT WE SUPPLY — animated horizontal category list */}
+      <Section eyebrow="What We Supply" title="A complete healthcare supply range">
+        <div className="space-y-5">
+          {CATEGORIES.map((cat, i) => (
+            <Link
+              key={cat.slug}
+              to={`/products?category=${cat.slug}`}
+              data-supply-reveal={cat.slug}
+              className={`group relative grid overflow-hidden border border-white/70 bg-white/75 shadow-[0_12px_40px_rgba(59,19,30,0.08)] backdrop-blur-md transition-all duration-500 hover:-translate-y-1 hover:shadow-[0_18px_44px_rgba(59,19,30,0.16)] supply-reveal ${visibleSupplyItems.has(cat.slug) ? "is-visible" : ""} ${i % 2 === 0 ? "from-right" : "from-left"} md:grid-cols-2`}
+              style={{ animationDelay: `${Math.min(i * 0.08, 0.4)}s` }}
+            >
+              <div className={`relative min-h-[220px] overflow-hidden bg-muted sm:min-h-[280px] ${i % 2 === 1 ? "md:order-2" : ""}`}>
+                <Image
+                  src={categoryImage(cat.slug)}
+                  alt={cat.name}
+                  className="h-full w-full transition-transform duration-700 ease-out group-hover:scale-110"
+                  fittingType="fill"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-primary/75 via-primary/5 to-transparent opacity-80" />
+                <span className="absolute bottom-4 left-4 label-caps text-white/75">Supply category {String(i + 1).padStart(2, "0")}</span>
+              </div>
+              <div className={`flex flex-col justify-center p-6 sm:p-9 ${i % 2 === 1 ? "md:order-1" : ""}`}>
+                <div className="label-caps text-accent">Specialised supply</div>
+                <h3 className="mt-3 font-display text-xl font-semibold leading-snug text-primary transition-colors group-hover:text-accent sm:text-2xl">
+                    {cat.name}
+                </h3>
+                <p className="mt-3 max-w-lg text-sm leading-relaxed text-muted-foreground sm:text-base">{cat.tagline}</p>
+                <span className="mt-6 inline-flex items-center gap-1.5 label-caps text-accent">
+                    Explore range <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-1" />
+                </span>
+              </div>
+            </Link>
+          ))}
+        </div>
       </Section>
 
       {/* SUPPLY SOLUTIONS */}

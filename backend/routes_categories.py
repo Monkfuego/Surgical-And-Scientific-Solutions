@@ -3,7 +3,7 @@ Categories API routes
 """
 from flask import Blueprint, request
 from models import Category, Product, db
-from utils import success_response, error_response
+from utils import success_response, error_response, admin_required
 
 categories_bp = Blueprint('categories', __name__, url_prefix='/categories')
 
@@ -33,6 +33,7 @@ def get_category_by_slug(slug):
         return error_response(str(e), 500)
 
 @categories_bp.route('', methods=['POST'])
+@admin_required
 def create_category():
     """Create a new category (admin only)"""
     try:
@@ -58,6 +59,41 @@ def create_category():
         db.session.commit()
         
         return success_response(category.to_dict(), 'Category created successfully', 201)
+    except Exception as e:
+        db.session.rollback()
+        return error_response(str(e), 500)
+
+@categories_bp.route('/<category_id>', methods=['PUT'])
+@admin_required
+def update_category(category_id):
+    try:
+        category = Category.query.get(category_id)
+        if not category:
+            return error_response('Category not found', 404)
+        data = request.get_json() or {}
+        if data.get('slug') and data['slug'] != category.slug and Category.query.filter_by(slug=data['slug']).first():
+            return error_response('Category slug already exists', 400)
+        for field in ('name', 'slug', 'description', 'icon'):
+            if field in data:
+                setattr(category, field, data[field])
+        db.session.commit()
+        return success_response(category.to_dict(), 'Category updated successfully')
+    except Exception as e:
+        db.session.rollback()
+        return error_response(str(e), 500)
+
+@categories_bp.route('/<category_id>', methods=['DELETE'])
+@admin_required
+def delete_category(category_id):
+    try:
+        category = Category.query.get(category_id)
+        if not category:
+            return error_response('Category not found', 404)
+        if Product.query.filter_by(category_id=category_id).first():
+            return error_response('Category contains products and cannot be deleted', 409)
+        db.session.delete(category)
+        db.session.commit()
+        return success_response({'deleted': True}, 'Category deleted successfully')
     except Exception as e:
         db.session.rollback()
         return error_response(str(e), 500)

@@ -85,7 +85,7 @@ export const CATEGORIES = [
   },
   {
     slug: "physiotherapy",
-    name: "Physiotherapy",
+    name: "Physiotherapy & Rehabilitation",
     short: "Physiotherapy",
     tagline: "Electrotherapy, traction & rehabilitation equipment",
     description:
@@ -116,7 +116,7 @@ export const CATEGORIES = [
   },
   {
     slug: "biomedical-waste-bags",
-    name: "Biomedical Waste Bags",
+    name: "Biomedical Waste Management",
     short: "Waste Management",
     tagline: "Colour-coded biomedical waste bags",
     description:
@@ -125,7 +125,7 @@ export const CATEGORIES = [
   },
   {
     slug: "sterilization",
-    name: "Sterilization Products",
+    name: "Sterilization & Infection Control",
     short: "Sterilization",
     tagline: "Autoclave, indicators, packaging & chemicals",
     description:
@@ -154,7 +154,7 @@ export const CATEGORIES = [
   },
   {
     slug: "chemicals",
-    name: "Chemicals",
+    name: "Chemicals & Laboratory Supplies",
     short: "Chemicals",
     tagline: "Laboratory & medical chemicals",
     description:
@@ -182,7 +182,7 @@ export const CATEGORIES = [
   },
   {
     slug: "hospital-garments",
-    name: "Hospital Garments",
+    name: "Hospital Garments & Linen",
     short: "Hospital Garments",
     tagline: "Medical apparel & patient garments",
     description:
@@ -197,7 +197,7 @@ export const CATEGORIES = [
   },
   {
     slug: "hospital-essentials",
-    name: "Hospital Essentials",
+    name: "Hospital Essentials & General Supplies",
     short: "Hospital Essentials",
     tagline: "Day-to-day hospital & ward essentials",
     description:
