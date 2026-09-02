@@ -3,7 +3,7 @@ Flask Backend Application
 Main entry point for the Surgical And Scientific Solutions API
 """
 import os
-from flask import Flask, jsonify
+from flask import Flask, jsonify, send_from_directory
 from flask_cors import CORS
 from flask_jwt_extended import JWTManager
 from dotenv import load_dotenv
@@ -15,6 +15,8 @@ from routes_products import products_bp
 from routes_categories import categories_bp
 from routes_enquiries import enquiries_bp
 from routes_settings import settings_bp
+from routes_admin_suppliers import suppliers_bp
+from routes_admin_products import admin_products_bp
 
 # Load environment variables
 load_dotenv()
@@ -29,16 +31,40 @@ def create_app(config_name=None):
     
     # Initialize extensions
     db.init_app(app)
-    CORS(app)
+    
+    # CORS Configuration - Allow frontend
+    CORS(app, resources={
+        r"/api/*": {
+            "origins": os.getenv('CORS_ORIGINS', 'http://localhost:5173').split(','),
+            "methods": ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+            "allow_headers": ["Content-Type", "Authorization"],
+            "supports_credentials": True
+        }
+    })
+    
     jwt = JWTManager(app)
+    
+    # Serve uploaded files
+    upload_folder = os.path.join(os.path.dirname(__file__), 'uploads')
+    os.makedirs(upload_folder, exist_ok=True)
+    
+    @app.route('/uploads/<path:filename>')
+    def serve_upload(filename):
+        return send_from_directory(upload_folder, filename)
     
     # Register blueprints with API prefix
     api_prefix = app.config.get('API_BASE_URL', '/api/v1')
+    
+    # Public routes
     app.register_blueprint(auth_bp, url_prefix=api_prefix)
     app.register_blueprint(products_bp, url_prefix=api_prefix)
     app.register_blueprint(categories_bp, url_prefix=api_prefix)
     app.register_blueprint(enquiries_bp, url_prefix=api_prefix)
     app.register_blueprint(settings_bp, url_prefix=api_prefix)
+    
+    # Admin routes
+    app.register_blueprint(suppliers_bp, url_prefix=api_prefix)
+    app.register_blueprint(admin_products_bp, url_prefix=api_prefix)
     
     # Health check endpoint
     @app.route('/health', methods=['GET'])

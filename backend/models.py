@@ -68,23 +68,21 @@ class Category(db.Model):
             data['products'] = [p.id for p in self.products]
         return data
 
-class Product(db.Model):
-    """Product model"""
-    __tablename__ = 'products'
+class Supplier(db.Model):
+    """Supplier/Brand model"""
+    __tablename__ = 'suppliers'
     
     id = db.Column(db.String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
-    slug = db.Column(db.String(150), unique=True, nullable=False, index=True)
-    name = db.Column(db.String(255), nullable=False)
-    category_id = db.Column(db.String(36), db.ForeignKey('categories.id'), nullable=False)
-    subcategory = db.Column(db.String(100))
-    short_description = db.Column(db.String(500))
-    full_description = db.Column(db.Text)
-    pack_size = db.Column(db.String(100))
-    unit = db.Column(db.String(50))
-    availability = db.Column(db.String(50), default='In Stock')  # In Stock, Out of Stock
-    featured = db.Column(db.Boolean, default=False, index=True)
-    image = db.Column(db.String(500))
-    specifications = db.Column(db.JSON, default=[])
+    name = db.Column(db.String(255), nullable=False, index=True)
+    company = db.Column(db.String(255), nullable=False)
+    email = db.Column(db.String(120))
+    phone = db.Column(db.String(20))
+    address = db.Column(db.Text)
+    tax_id = db.Column(db.String(100))
+    payment_terms = db.Column(db.String(255))
+    
+    # Relationships
+    products = db.relationship('Product', backref='supplier', lazy=True)
     
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
@@ -92,18 +90,127 @@ class Product(db.Model):
     def to_dict(self):
         return {
             'id': self.id,
+            'name': self.name,
+            'company': self.company,
+            'email': self.email,
+            'phone': self.phone,
+            'address': self.address,
+            'tax_id': self.tax_id,
+            'payment_terms': self.payment_terms,
+            'created_at': self.created_at.isoformat()
+        }
+
+class Product(db.Model):
+    """Product model - Enhanced with flexible pricing and attributes"""
+    __tablename__ = 'products'
+    
+    id = db.Column(db.String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    slug = db.Column(db.String(150), unique=True, nullable=False, index=True)
+    name = db.Column(db.String(255), nullable=False, index=True)
+    category_id = db.Column(db.String(36), db.ForeignKey('categories.id'), nullable=False)
+    supplier_id = db.Column(db.String(36), db.ForeignKey('suppliers.id'))
+    subcategory = db.Column(db.String(100), index=True)
+    supplier_sku = db.Column(db.String(100))
+    
+    # Descriptions
+    short_description = db.Column(db.String(500))
+    full_description = db.Column(db.Text)
+    
+    # Pricing - Flexible
+    pricing_type = db.Column(db.String(20), default='fixed')  # fixed or tiered
+    base_price = db.Column(db.Float)  # Used when pricing_type = 'fixed'
+    
+    # MOQ
+    moq_enabled = db.Column(db.Boolean, default=False)
+    moq_quantity = db.Column(db.Integer, default=1)
+    
+    # Stock & Status
+    stock_quantity = db.Column(db.Integer, default=0)
+    availability = db.Column(db.String(50), default='In Stock', index=True)
+    featured = db.Column(db.Boolean, default=False, index=True)
+    active = db.Column(db.Boolean, default=True)
+    
+    # Flexible attributes (JSON for custom fields)
+    # Format: [{"name": "Warranty", "value": "2 years"}, {"name": "Material", "value": "Cotton"}]
+    attributes = db.Column(db.JSON, default=[])
+    
+    # Relationships
+    images = db.relationship('ProductImage', backref='product', lazy=True, cascade='all, delete-orphan')
+    pricing_tiers = db.relationship('PricingTier', backref='product', lazy=True, cascade='all, delete-orphan')
+    
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    
+    def to_dict(self, include_images=True, include_tiers=True):
+        data = {
+            'id': self.id,
             'slug': self.slug,
             'name': self.name,
-            'category': self.category.slug,
+            'category': self.category.slug if self.category else None,
+            'category_name': self.category.name if self.category else None,
             'subcategory': self.subcategory,
+            'supplier': self.supplier.to_dict() if self.supplier else None,
+            'supplier_sku': self.supplier_sku,
             'short_description': self.short_description,
             'full_description': self.full_description,
-            'pack_size': self.pack_size,
-            'unit': self.unit,
+            'pricing_type': self.pricing_type,
+            'base_price': self.base_price,
+            'moq_enabled': self.moq_enabled,
+            'moq_quantity': self.moq_quantity,
+            'stock_quantity': self.stock_quantity,
             'availability': self.availability,
             'featured': self.featured,
-            'image': self.image,
-            'specifications': self.specifications
+            'active': self.active,
+            'attributes': self.attributes,
+            'created_at': self.created_at.isoformat()
+        }
+        
+        if include_images:
+            data['images'] = [img.to_dict() for img in sorted(self.images, key=lambda x: x.order)]
+        
+        if include_tiers and self.pricing_type == 'tiered':
+            data['pricing_tiers'] = [tier.to_dict() for tier in sorted(self.pricing_tiers, key=lambda x: x.min_qty)]
+        
+        return data
+
+class ProductImage(db.Model):
+    """Product Images model"""
+    __tablename__ = 'product_images'
+    
+    id = db.Column(db.String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    product_id = db.Column(db.String(36), db.ForeignKey('products.id'), nullable=False)
+    image_url = db.Column(db.String(500), nullable=False)
+    order = db.Column(db.Integer, default=0)
+    alt_text = db.Column(db.String(255))
+    
+    uploaded_at = db.Column(db.DateTime, default=datetime.utcnow)
+    
+    def to_dict(self):
+        return {
+            'id': self.id,
+            'image_url': self.image_url,
+            'order': self.order,
+            'alt_text': self.alt_text
+        }
+
+class PricingTier(db.Model):
+    """Pricing Tier model for tiered pricing"""
+    __tablename__ = 'pricing_tiers'
+    
+    id = db.Column(db.String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    product_id = db.Column(db.String(36), db.ForeignKey('products.id'), nullable=False)
+    min_qty = db.Column(db.Integer, nullable=False)
+    max_qty = db.Column(db.Integer)  # None = unlimited
+    price = db.Column(db.Float, nullable=False)
+    
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    
+    def to_dict(self):
+        return {
+            'id': self.id,
+            'min_qty': self.min_qty,
+            'max_qty': self.max_qty,
+            'price': self.price
         }
 
 class Enquiry(db.Model):

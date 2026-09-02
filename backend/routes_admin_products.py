@@ -1,0 +1,324 @@
+"""
+Admin Products API routes - Enhanced with tiered pricing, custom attributes, images
+"""
+import os
+import uuid
+from flask import Blueprint, request
+from werkzeug.utils import secure_filename
+from models import Product, ProductImage, PricingTier, Category, Supplier, db
+from utils import success_response, error_response, admin_required, paginate
+
+admin_products_bp = Blueprint('admin_products', __name__, url_prefix='/admin/products')
+
+# Configuration
+UPLOAD_FOLDER = os.path.join(os.path.dirname(__file__), 'uploads')
+ALLOWED_EXTENSIONS = {'jpg', 'jpeg', 'png', 'gif', 'webp'}
+MAX_FILE_SIZE = 5 * 1024 * 1024  # 5MB
+
+# Create upload folder if it doesn't exist
+os.makedirs(UPLOAD_FOLDER, exist_ok=True)
+
+def allowed_file(filename):
+    return '.' in filename and filename.rsplit('.', 1)[1].lower() in ALLOWED_EXTENSIONS
+
+def save_upload_file(file):
+    """Save uploaded file and return path"""
+    if not file or file.filename == '':
+        return None
+    
+    if not allowed_file(file.filename):
+        return None
+    
+    if file.content_length > MAX_FILE_SIZE:
+        return None
+    
+    # Generate unique filename
+    ext = file.filename.rsplit('.', 1)[1].lower()
+    filename = f"{uuid.uuid4()}.{ext}"
+    filepath = os.path.join(UPLOAD_FOLDER, filename)
+    file.save(filepath)
+    
+    # Return relative URL path
+    return f"/uploads/{filename}"
+
+@admin_products_bp.route('', methods=['GET'])
+@admin_required
+def get_products():
+    """Get all products with filtering and pagination"""
+    try:
+        category = request.args.get('category')
+        subcategory = request.args.get('subcategory')
+        supplier = request.args.get('supplier')  # Filter by brand/supplier
+        search = request.args.get('q', '').strip()
+        availability = request.args.get('availability')
+        featured = request.args.get('featured', '').lower() == 'true'
+        page = request.args.get('page', 1, type=int)
+        limit = request.args.get('limit', 20, type=int)
+        
+        query = Product.query.filter_by(active=True).order_by(Product.created_at.desc())
+        
+        if category:
+            cat = Category.query.filter_by(slug=category).first()
+            if cat:
+                query = query.filter_by(category_id=cat.id)
+        
+        if subcategory:
+            query = query.filter_by(subcategory=subcategory)
+        
+        if supplier:
+            query = query.filter(Product.supplier.has(Supplier.id == supplier))
+        
+        if search:
+            query = query.filter(
+                Product.name.ilike(f'%{search}%') | 
+                Product.full_description.ilike(f'%{search}%')
+            )
+        
+        if availability:
+            query = query.filter_by(availability=availability)
+        
+        if featured:
+            query = query.filter_by(featured=True)
+        
+        result = paginate(query, page, limit)
+        return success_response(result)
+        
+    except Exception as e:
+        return error_response(str(e), 500)
+
+@admin_products_bp.route('/<product_id>', methods=['GET'])
+@admin_required
+def get_product(product_id):
+    """Get a single product with all details"""
+    try:
+        product = Product.query.get(product_id)
+        if not product:
+            return error_response('Product not found', 404)
+        
+        return success_response(product.to_dict())
+    except Exception as e:
+        return error_response(str(e), 500)
+
+@admin_products_bp.route('', methods=['POST'])
+@admin_required
+def create_product():
+    """Create a new product"""
+    try:
+        data = request.get_json()
+        
+        # Validate required fields
+        required = ['name', 'slug', 'category_id']
+        if not all(field in data for field in required):
+            return error_response('Missing required fields: name, slug, category_id', 400)
+        
+        # Check if slug already exists
+        if Product.query.filter_by(slug=data['slug']).first():
+            return error_response('Product slug already exists', 400)
+        
+        # Validate category exists
+        if not Category.query.get(data['category_id']):
+            return error_response('Category not found', 404)
+        
+        # Validate supplier if provided
+        if data.get('supplier_id') and not Supplier.query.get(data['supplier_id']):
+            return error_response('Supplier not found', 404)
+        
+        # Create product
+        product = Product(
+            name=data['name'],
+            slug=data['slug'],
+            category_id=data['category_id'],
+            supplier_id=data.get('supplier_id'),
+            subcategory=data.get('subcategory'),
+            supplier_sku=data.get('supplier_sku'),
+            short_description=data.get('short_description'),
+            full_description=data.get('full_description'),
+            pricing_type=data.get('pricing_type', 'fixed'),
+            base_price=data.get('base_price'),
+            moq_enabled=data.get('moq_enabled', False),
+            moq_quantity=data.get('moq_quantity', 1),
+            stock_quantity=data.get('stock_quantity', 0),
+            availability=data.get('availability', 'In Stock'),
+            featured=data.get('featured', False),
+            active=data.get('active', True),
+            attributes=data.get('attributes', [])
+        )
+        
+        db.session.add(product)
+        db.session.flush()  # Flush to get product ID
+        
+        # Add pricing tiers if pricing_type is 'tiered'
+        if product.pricing_type == 'tiered' and data.get('pricing_tiers'):
+            for tier in data['pricing_tiers']:
+                pricing_tier = PricingTier(
+                    product_id=product.id,
+                    min_qty=tier['min_qty'],
+                    max_qty=tier.get('max_qty'),
+                    price=tier['price']
+                )
+                db.session.add(pricing_tier)
+        
+        db.session.commit()
+        
+        return success_response(product.to_dict(), 'Product created successfully', 201)
+    except Exception as e:
+        db.session.rollback()
+        return error_response(str(e), 500)
+
+@admin_products_bp.route('/<product_id>', methods=['PUT'])
+@admin_required
+def update_product(product_id):
+    """Update a product"""
+    try:
+        product = Product.query.get(product_id)
+        if not product:
+            return error_response('Product not found', 404)
+        
+        data = request.get_json()
+        
+        # Update basic fields
+        product.name = data.get('name', product.name)
+        product.slug = data.get('slug', product.slug)
+        product.category_id = data.get('category_id', product.category_id)
+        product.supplier_id = data.get('supplier_id', product.supplier_id)
+        product.subcategory = data.get('subcategory', product.subcategory)
+        product.supplier_sku = data.get('supplier_sku', product.supplier_sku)
+        product.short_description = data.get('short_description', product.short_description)
+        product.full_description = data.get('full_description', product.full_description)
+        
+        # Pricing
+        product.pricing_type = data.get('pricing_type', product.pricing_type)
+        product.base_price = data.get('base_price', product.base_price)
+        
+        # MOQ
+        product.moq_enabled = data.get('moq_enabled', product.moq_enabled)
+        product.moq_quantity = data.get('moq_quantity', product.moq_quantity)
+        
+        # Stock & Status
+        product.stock_quantity = data.get('stock_quantity', product.stock_quantity)
+        product.availability = data.get('availability', product.availability)
+        product.featured = data.get('featured', product.featured)
+        product.active = data.get('active', product.active)
+        
+        # Attributes
+        product.attributes = data.get('attributes', product.attributes)
+        
+        # Update pricing tiers if pricing_type is 'tiered'
+        if product.pricing_type == 'tiered' and data.get('pricing_tiers'):
+            # Clear existing tiers
+            PricingTier.query.filter_by(product_id=product.id).delete()
+            
+            # Add new tiers
+            for tier in data['pricing_tiers']:
+                pricing_tier = PricingTier(
+                    product_id=product.id,
+                    min_qty=tier['min_qty'],
+                    max_qty=tier.get('max_qty'),
+                    price=tier['price']
+                )
+                db.session.add(pricing_tier)
+        
+        db.session.commit()
+        
+        return success_response(product.to_dict(), 'Product updated successfully')
+    except Exception as e:
+        db.session.rollback()
+        return error_response(str(e), 500)
+
+@admin_products_bp.route('/<product_id>', methods=['DELETE'])
+@admin_required
+def delete_product(product_id):
+    """Delete a product"""
+    try:
+        product = Product.query.get(product_id)
+        if not product:
+            return error_response('Product not found', 404)
+        
+        # Delete associated images from disk
+        for image in product.images:
+            try:
+                image_path = os.path.join(UPLOAD_FOLDER, os.path.basename(image.image_url))
+                if os.path.exists(image_path):
+                    os.remove(image_path)
+            except:
+                pass
+        
+        db.session.delete(product)
+        db.session.commit()
+        
+        return success_response({}, 'Product deleted successfully')
+    except Exception as e:
+        db.session.rollback()
+        return error_response(str(e), 500)
+
+@admin_products_bp.route('/<product_id>/images', methods=['POST'])
+@admin_required
+def upload_product_images(product_id):
+    """Upload multiple images for a product"""
+    try:
+        product = Product.query.get(product_id)
+        if not product:
+            return error_response('Product not found', 404)
+        
+        files = request.files.getlist('images')
+        if not files:
+            return error_response('No images provided', 400)
+        
+        uploaded_images = []
+        
+        for file in files:
+            image_url = save_upload_file(file)
+            if not image_url:
+                continue
+            
+            # Get next order number
+            max_order = db.session.query(db.func.max(ProductImage.order)).filter_by(product_id=product_id).scalar() or 0
+            
+            product_image = ProductImage(
+                product_id=product_id,
+                image_url=image_url,
+                order=max_order + 1,
+                alt_text=request.form.get('alt_text', '')
+            )
+            db.session.add(product_image)
+            uploaded_images.append(product_image)
+        
+        db.session.commit()
+        
+        return success_response(
+            [img.to_dict() for img in uploaded_images],
+            f'{len(uploaded_images)} images uploaded successfully',
+            201
+        )
+    except Exception as e:
+        db.session.rollback()
+        return error_response(str(e), 500)
+
+@admin_products_bp.route('/<product_id>/images/<image_id>', methods=['DELETE'])
+@admin_required
+def delete_product_image(product_id, image_id):
+    """Delete a product image"""
+    try:
+        product = Product.query.get(product_id)
+        if not product:
+            return error_response('Product not found', 404)
+        
+        image = ProductImage.query.filter_by(id=image_id, product_id=product_id).first()
+        if not image:
+            return error_response('Image not found', 404)
+        
+        # Delete file from disk
+        try:
+            image_path = os.path.join(UPLOAD_FOLDER, os.path.basename(image.image_url))
+            if os.path.exists(image_path):
+                os.remove(image_path)
+        except:
+            pass
+        
+        db.session.delete(image)
+        db.session.commit()
+        
+        return success_response({}, 'Image deleted successfully')
+    except Exception as e:
+        db.session.rollback()
+        return error_response(str(e), 500)
