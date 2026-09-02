@@ -14,9 +14,12 @@ import About from '@/pages/About';
 import Solutions from '@/pages/Solutions';
 import Contact from '@/pages/Contact';
 import RequestQuote from '@/pages/RequestQuote';
+import Login from '@/pages/Login';
+import Register from '@/pages/Register';
+import { AdminLayout, Dashboard, SuppliersManagement, ProductsManagement } from '@/admin';
 
 const AuthenticatedApp = () => {
-  const { isLoadingAuth, isLoadingPublicSettings, authError, navigateToLogin } = useAuth();
+  const { isLoadingAuth, isLoadingPublicSettings, authError, navigateToLogin, user } = useAuth();
 
   if (isLoadingPublicSettings || isLoadingAuth) {
     return (
@@ -35,10 +38,25 @@ const AuthenticatedApp = () => {
     }
   }
 
+  // Check if user is admin
+  const isAdmin = user?.role === 'admin';
+
   return (
     <Routes>
+      {/* Admin Routes */}
+      {isAdmin && (
+        <Route element={<AdminLayout />}>
+          <Route path="/admin" element={<Dashboard />} />
+          <Route path="/admin/suppliers" element={<SuppliersManagement />} />
+          <Route path="/admin/products" element={<ProductsManagement />} />
+        </Route>
+      )}
+
+      {/* Public Routes */}
       <Route element={<Layout />}>
         <Route path="/" element={<Home />} />
+        <Route path="/login" element={<Login />} />
+        <Route path="/register" element={<Register />} />
         <Route path="/products" element={<Products />} />
         <Route path="/products/:slug" element={<ProductDetail />} />
         <Route path="/about" element={<About />} />
