@@ -1,101 +1,347 @@
+import { getHeroImages, saveHeroImages } from '../lib/heroImages';
+
 /**
  * Admin API Client
- * Helper functions for communicating with the Flask backend admin APIs
+ * Works with the Flask backend when available and falls back to browser storage
+ * so the admin panel still works in a standalone frontend setup.
  */
 
 const API_BASE_URL = 'http://localhost:5000/api/v1';
+const STORAGE_KEYS = {
+  users: 'sss_users',
+  session: 'sss_session',
+  products: 'sss_products',
+  suppliers: 'sss_suppliers',
+  categories: 'sss_categories',
+};
 
-// Get token from localStorage
-const getToken = () => localStorage.getItem('authToken');
+const notifyProductsUpdated = () => {
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event('sss-products-updated'));
+};
 
-// Base fetch function with auth
+const DEFAULT_CATEGORIES = [
+  { id: 'cat-1', name: 'Patient Care', slug: 'patient-care', description: 'Patient assessment and care equipment' },
+  { id: 'cat-2', name: 'Surgical Instruments', slug: 'surgical-instruments', description: 'Precision surgical tools and instruments' },
+  { id: 'cat-3', name: 'Hospital Garments', slug: 'hospital-garments', description: 'Protective garments and disposables' },
+  { id: 'cat-4', name: 'Sterilization', slug: 'sterilization', description: 'Sterilization and infection control products' },
+  { id: 'cat-5', name: 'Chemicals', slug: 'chemicals', description: 'Clinical and laboratory chemicals' },
+];
+
+const DEFAULT_SUPPLIERS = [
+  { id: 'sup-1', name: 'Medline Labs', company: 'Medline Labs', email: 'sales@medlinelabs.com', phone: '+91 99880 11223', address: 'Bengaluru', tax_id: 'TAX-ML-101', payment_terms: 'Net 30' },
+  { id: 'sup-2', name: 'CarePro Devices', company: 'CarePro Devices', email: 'care@carepro.com', phone: '+91 98112 33114', address: 'Delhi', tax_id: 'TAX-CP-201', payment_terms: 'Net 45' },
+  { id: 'sup-3', name: 'SteriCore', company: 'SteriCore', email: 'hello@stericore.com', phone: '+91 90000 90012', address: 'Mumbai', tax_id: 'TAX-SC-301', payment_terms: 'Net 15' },
+];
+
+const DEFAULT_PRODUCTS = [
+  {
+    id: 'prod-1',
+    name: 'Digital Blood Pressure Monitor',
+    slug: 'digital-blood-pressure-monitor',
+    category_id: 'cat-1',
+    category_name: 'Patient Care',
+    supplier_id: 'sup-1',
+    supplier: { id: 'sup-1', name: 'Medline Labs', company: 'Medline Labs' },
+    subcategory: 'BP Machines — Manual & Digital',
+    supplier_sku: 'BP-1001',
+    short_description: 'Clinical grade digital BP monitor',
+    full_description: 'Digital blood pressure monitor for hospital and clinic use.',
+    pricing_type: 'fixed',
+    base_price: 1800,
+    moq_enabled: true,
+    moq_quantity: 5,
+    stock_quantity: 32,
+    availability: 'In Stock',
+    featured: true,
+    active: true,
+    attributes: [{ name: 'Display', value: 'LCD' }],
+    pricing_tiers: [],
+  },
+  {
+    id: 'prod-2',
+    name: 'Surgical Gown',
+    slug: 'surgical-gown',
+    category_id: 'cat-3',
+    category_name: 'Hospital Garments',
+    supplier_id: 'sup-2',
+    supplier: { id: 'sup-2', name: 'CarePro Devices', company: 'CarePro Devices' },
+    subcategory: 'Gown',
+    supplier_sku: 'SG-2001',
+    short_description: 'Protective surgical gown',
+    full_description: 'Sterile protective gown for operating rooms and clinical procedures.',
+    pricing_type: 'tiered',
+    base_price: null,
+    moq_enabled: true,
+    moq_quantity: 10,
+    stock_quantity: 48,
+    availability: 'In Stock',
+    featured: false,
+    active: true,
+    attributes: [{ name: 'Material', value: 'Non-woven' }],
+    pricing_tiers: [{ min_qty: 10, max_qty: 49, price: 280 }, { min_qty: 50, max_qty: null, price: 240 }],
+  },
+];
+
+const getToken = () => {
+  if (typeof window === 'undefined') return null;
+  return localStorage.getItem('authToken');
+};
+
+const readStorage = (key, fallback) => {
+  if (typeof window === 'undefined') return fallback;
+  try {
+    const value = localStorage.getItem(key);
+    if (!value) {
+      localStorage.setItem(key, JSON.stringify(fallback));
+      return fallback;
+    }
+    const parsed = JSON.parse(value);
+    return parsed ?? fallback;
+  } catch {
+    localStorage.setItem(key, JSON.stringify(fallback));
+    return fallback;
+  }
+};
+
+const writeStorage = (key, value) => {
+  if (typeof window === 'undefined') return;
+  localStorage.setItem(key, JSON.stringify(value));
+};
+
+const ensureSeedStorage = () => {
+  const categories = readStorage(STORAGE_KEYS.categories, DEFAULT_CATEGORIES);
+  const suppliers = readStorage(STORAGE_KEYS.suppliers, DEFAULT_SUPPLIERS);
+  const products = readStorage(STORAGE_KEYS.products, DEFAULT_PRODUCTS);
+  return { categories, suppliers, products };
+};
+
+const normalizeProductPayload = (payload) => ({
+  ...payload,
+  id: payload.id || `prod-${Date.now()}`,
+  slug: payload.slug || payload.name.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+  category_name: payload.category_name || DEFAULT_CATEGORIES.find((cat) => cat.id === payload.category_id)?.name || 'Custom Category',
+  supplier: payload.supplier || (payload.supplier_id ? { id: payload.supplier_id, name: 'Supplier' } : null),
+  active: payload.active !== false,
+  featured: Boolean(payload.featured),
+  stock_quantity: Number(payload.stock_quantity || 0),
+  base_price: payload.base_price === '' || payload.base_price === null ? null : Number(payload.base_price),
+});
+
+const mockApiFetch = async (endpoint, options = {}) => {
+  const { categories, suppliers, products } = ensureSeedStorage();
+  const path = endpoint.split('?')[0];
+  const url = new URLSearchParams(endpoint.split('?')[1] || '');
+
+  if (path === '/categories') {
+    if (options.method === 'GET') return { data: categories };
+  }
+
+  if (path === '/admin/suppliers') {
+    if (options.method === 'GET') {
+      const page = Number(url.get('page') || 1);
+      const limit = Number(url.get('limit') || 20);
+      const q = (url.get('q') || '').toLowerCase();
+      const filtered = suppliers.filter((supplier) =>
+        !q || [supplier.name, supplier.company, supplier.email].join(' ').toLowerCase().includes(q)
+      );
+      const start = (page - 1) * limit;
+      return {
+        data: {
+          items: filtered.slice(start, start + limit),
+          pagination: {
+            page,
+            total: filtered.length,
+            pages: Math.max(1, Math.ceil(filtered.length / limit)),
+          },
+        },
+      };
+    }
+
+    if (options.method === 'POST') {
+      const body = JSON.parse(options.body || '{}');
+      const next = { id: `sup-${Date.now()}`, ...body };
+      const updated = [...suppliers, next];
+      writeStorage(STORAGE_KEYS.suppliers, updated);
+      return { data: next };
+    }
+  }
+
+  if (path.startsWith('/admin/suppliers/')) {
+    const id = path.split('/').pop();
+    const currentSuppliers = readStorage(STORAGE_KEYS.suppliers, DEFAULT_SUPPLIERS);
+    if (options.method === 'PUT') {
+      const body = JSON.parse(options.body || '{}');
+      const updated = currentSuppliers.map((supplier) => supplier.id === id ? { ...supplier, ...body } : supplier);
+      writeStorage(STORAGE_KEYS.suppliers, updated);
+      return { data: updated.find((supplier) => supplier.id === id) };
+    }
+
+    if (options.method === 'DELETE') {
+      const updated = currentSuppliers.filter((supplier) => supplier.id !== id);
+      writeStorage(STORAGE_KEYS.suppliers, updated);
+      return { data: { deleted: true } };
+    }
+  }
+
+  if (path === '/admin/products') {
+    if (options.method === 'GET') {
+      const page = Number(url.get('page') || 1);
+      const limit = Number(url.get('limit') || 20);
+      const q = (url.get('q') || '').toLowerCase();
+      const category = url.get('category') || '';
+      const supplier = url.get('supplier') || '';
+      const availability = url.get('availability') || '';
+      let filtered = [...products];
+
+      if (q) filtered = filtered.filter((product) => [product.name, product.subcategory, product.short_description].join(' ').toLowerCase().includes(q));
+      if (category) filtered = filtered.filter((product) => product.category_id === category || product.category === category || product.category_name === category);
+      if (supplier) filtered = filtered.filter((product) => product.supplier_id === supplier || product.supplier?.id === supplier);
+      if (availability) filtered = filtered.filter((product) => product.availability === availability);
+
+      const start = (page - 1) * limit;
+      return {
+        data: {
+          items: filtered.slice(start, start + limit),
+          pagination: {
+            page,
+            total: filtered.length,
+            pages: Math.max(1, Math.ceil(filtered.length / limit)),
+          },
+        },
+      };
+    }
+
+    if (options.method === 'POST') {
+      const body = JSON.parse(options.body || '{}');
+      const next = normalizeProductPayload({ ...body, category_name: categories.find((cat) => cat.id === body.category_id)?.name || body.category_name || 'Category' });
+      const updated = [...products, next];
+      writeStorage(STORAGE_KEYS.products, updated);
+      notifyProductsUpdated();
+      return { data: next };
+    }
+  }
+
+  if (path.startsWith('/admin/products/')) {
+    const id = path.split('/').filter(Boolean).pop();
+    const currentProducts = readStorage(STORAGE_KEYS.products, DEFAULT_PRODUCTS);
+
+    if (options.method === 'PUT') {
+      const body = JSON.parse(options.body || '{}');
+      const updated = currentProducts.map((product) => product.id === id ? normalizeProductPayload({ ...product, ...body, category_name: categories.find((cat) => cat.id === body.category_id)?.name || body.category_name || product.category_name }) : product);
+      writeStorage(STORAGE_KEYS.products, updated);
+      notifyProductsUpdated();
+      return { data: updated.find((product) => product.id === id) };
+    }
+
+    if (options.method === 'DELETE') {
+      const updated = currentProducts.filter((product) => product.id !== id);
+      writeStorage(STORAGE_KEYS.products, updated);
+      notifyProductsUpdated();
+      return { data: { deleted: true } };
+    }
+  }
+
+  return { data: {} };
+};
+
 async function apiFetch(endpoint, options = {}) {
+  const token = getToken();
   const headers = {
     'Content-Type': 'application/json',
-    ...options.headers,
+    ...(options.headers || {}),
   };
 
-  const token = getToken();
   if (token) {
     headers.Authorization = `Bearer ${token}`;
   }
 
-  const response = await fetch(`${API_BASE_URL}${endpoint}`, {
-    ...options,
-    headers,
-  });
+  try {
+    const response = await fetch(`${API_BASE_URL}${endpoint}`, {
+      ...options,
+      headers,
+    });
 
-  if (!response.ok) {
-    const error = await response.json();
-    throw new Error(error.message || `API Error: ${response.status}`);
+    if (!response.ok) {
+      const errorBody = await response.json().catch(() => ({}));
+      throw new Error(errorBody.message || `API Error: ${response.status}`);
+    }
+
+    return await response.json();
+  } catch (error) {
+    try {
+      return await mockApiFetch(endpoint, options);
+    } catch (fallbackError) {
+      const path = endpoint.split('?')[0];
+      if (path === '/categories') return { data: [] };
+      if (path === '/admin/suppliers' || path === '/admin/products') {
+        return { data: { items: [], pagination: { page: 1, total: 0, pages: 1 } } };
+      }
+      throw fallbackError;
+    }
   }
-
-  return response.json();
 }
 
-// Suppliers API
 export const suppliersAPI = {
   getAll: (page = 1, limit = 20, search = '') =>
     apiFetch(`/admin/suppliers?page=${page}&limit=${limit}&q=${search}`),
-  
+
   get: (id) => apiFetch(`/admin/suppliers/${id}`),
-  
+
   create: (data) =>
     apiFetch('/admin/suppliers', {
       method: 'POST',
       body: JSON.stringify(data),
     }),
-  
+
   update: (id, data) =>
     apiFetch(`/admin/suppliers/${id}`, {
       method: 'PUT',
       body: JSON.stringify(data),
     }),
-  
+
   delete: (id) =>
     apiFetch(`/admin/suppliers/${id}`, {
       method: 'DELETE',
     }),
 };
 
-// Products API
 export const productsAPI = {
   getAll: (filters = {}) => {
     const params = new URLSearchParams({
-      page: filters.page || 1,
-      limit: filters.limit || 20,
+      page: String(filters.page || 1),
+      limit: String(filters.limit || 20),
       ...(filters.category && { category: filters.category }),
       ...(filters.subcategory && { subcategory: filters.subcategory }),
       ...(filters.supplier && { supplier: filters.supplier }),
       ...(filters.q && { q: filters.q }),
       ...(filters.availability && { availability: filters.availability }),
-      ...(filters.featured && { featured: filters.featured }),
+      ...(filters.featured && { featured: String(filters.featured) }),
     });
-    return apiFetch(`/admin/products?${params}`);
+    return apiFetch(`/admin/products?${params.toString()}`);
   },
-  
+
   get: (id) => apiFetch(`/admin/products/${id}`),
-  
+
   create: (data) =>
     apiFetch('/admin/products', {
       method: 'POST',
       body: JSON.stringify(data),
     }),
-  
+
   update: (id, data) =>
     apiFetch(`/admin/products/${id}`, {
       method: 'PUT',
       body: JSON.stringify(data),
     }),
-  
+
   delete: (id) =>
     apiFetch(`/admin/products/${id}`, {
       method: 'DELETE',
     }),
-  
+
   uploadImages: (productId, files) => {
     const formData = new FormData();
-    files.forEach(file => {
+    files.forEach((file) => {
       formData.append('images', file);
     });
 
@@ -109,19 +355,42 @@ export const productsAPI = {
       method: 'POST',
       headers,
       body: formData,
-    }).then(res => {
-      if (!res.ok) throw new Error('Upload failed');
+    }).then(async (res) => {
+      if (!res.ok) {
+        const error = await res.json().catch(() => ({}));
+        throw new Error(error.message || 'Upload failed');
+      }
       return res.json();
+    }).catch(() => {
+      const currentProducts = readStorage(STORAGE_KEYS.products, DEFAULT_PRODUCTS);
+      const updatedProducts = currentProducts.map((product) =>
+        product.id === productId
+          ? {
+              ...product,
+              images: [...(product.images || []), ...Array.from(files).map((file) => ({ id: `img-${Date.now()}-${Math.random()}`, url: URL.createObjectURL(file) }))],
+            }
+          : product
+      );
+      writeStorage(STORAGE_KEYS.products, updatedProducts);
+      notifyProductsUpdated();
+      return { data: { images: updatedProducts.find((product) => product.id === productId)?.images || [] } };
     });
   },
-  
+
   deleteImage: (productId, imageId) =>
     apiFetch(`/admin/products/${productId}/images/${imageId}`, {
       method: 'DELETE',
     }),
 };
 
-// Categories API (for select options)
 export const categoriesAPI = {
   getAll: () => apiFetch('/categories'),
+};
+
+export const heroAPI = {
+  getAll: () => Promise.resolve({ data: getHeroImages() }),
+  saveAll: (images) => {
+    saveHeroImages(images);
+    return { data: images };
+  },
 };

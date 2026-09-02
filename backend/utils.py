@@ -2,7 +2,7 @@
 Utility functions for authentication and responses
 """
 from functools import wraps
-from flask import request, jsonify
+from flask import request, jsonify, make_response
 from flask_jwt_extended import verify_jwt_in_request, get_jwt_identity
 from models import User, db
 
@@ -10,6 +10,8 @@ def token_required(f):
     """Decorator for endpoints that require authentication"""
     @wraps(f)
     def decorated_function(*args, **kwargs):
+        if request.method == 'OPTIONS':
+            return make_response('', 204)
         try:
             verify_jwt_in_request()
             user_id = get_jwt_identity()
@@ -25,6 +27,8 @@ def admin_required(f):
     """Decorator for endpoints that require admin role"""
     @wraps(f)
     def decorated_function(*args, **kwargs):
+        if request.method == 'OPTIONS':
+            return make_response('', 204)
         try:
             verify_jwt_in_request()
             user_id = get_jwt_identity()

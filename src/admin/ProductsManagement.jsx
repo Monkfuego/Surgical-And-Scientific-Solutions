@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { productsAPI, suppliersAPI, categoriesAPI } from '../api';
-import { Button } from '../../components/ui/button';
-import { Input } from '../../components/ui/input';
+import { productsAPI, suppliersAPI, categoriesAPI } from './api';
+import { Button } from '../components/ui/button';
+import { Input } from '../components/ui/input';
 import { Trash2, Edit2, Plus, X, Upload } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 
@@ -55,10 +55,10 @@ export function ProductsManagement() {
         suppliersAPI.getAll(1, 1000, ''),
         categoriesAPI.getAll(),
       ]);
-      setProducts(productsRes.data.items);
-      setTotalPages(productsRes.data.pagination?.pages || 1);
-      setSuppliers(suppliersRes.data.items);
-      setCategories(categoriesRes.data);
+      setProducts(Array.isArray(productsRes?.data?.items) ? productsRes.data.items : []);
+      setTotalPages(productsRes?.data?.pagination?.pages || 1);
+      setSuppliers(Array.isArray(suppliersRes?.data?.items) ? suppliersRes.data.items : []);
+      setCategories(Array.isArray(categoriesRes?.data) ? categoriesRes.data : []);
     } catch (error) {
       toast.error(error.message || 'Failed to fetch data');
     } finally {
@@ -205,9 +205,11 @@ export function ProductsManagement() {
     <div className="space-y-6">
       {/* Header and Filters */}
       <div className="space-y-4">
-        <div className="flex justify-between items-center">
-          <div className="flex-1 max-w-md">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="w-full sm:max-w-md">
             <Input
+              id="product-search"
+              label="Search products"
               placeholder="Search products..."
               value={search}
               onChange={(e) => {
@@ -222,7 +224,7 @@ export function ProductsManagement() {
               setEditingId(null);
               resetForm();
             }}
-            className="bg-blue-600 text-white ml-4"
+            className="w-full bg-primary text-primary-foreground hover:bg-primary/90 sm:ml-4 sm:w-auto"
           >
             <Plus size={18} className="mr-2" />
             Add Product
@@ -230,14 +232,15 @@ export function ProductsManagement() {
         </div>
 
         {/* Filters */}
-        <div className="grid grid-cols-3 gap-4">
-          <select
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <FieldLabel htmlFor="product-filter-category" label="Category">
+          <select id="product-filter-category"
             value={filters.category}
             onChange={(e) => {
               setFilters({ ...filters, category: e.target.value });
               setPage(1);
             }}
-            className="px-3 py-2 border border-gray-300 rounded-lg text-sm"
+            className="rounded-lg border border-border bg-card px-3 py-2 text-sm"
           >
             <option value="">All Categories</option>
             {categories.map((cat) => (
@@ -246,14 +249,16 @@ export function ProductsManagement() {
               </option>
             ))}
           </select>
+          </FieldLabel>
 
-          <select
+          <FieldLabel htmlFor="product-filter-supplier" label="Supplier">
+          <select id="product-filter-supplier"
             value={filters.supplier}
             onChange={(e) => {
               setFilters({ ...filters, supplier: e.target.value });
               setPage(1);
             }}
-            className="px-3 py-2 border border-gray-300 rounded-lg text-sm"
+            className="rounded-lg border border-border bg-card px-3 py-2 text-sm"
           >
             <option value="">All Suppliers</option>
             {suppliers.map((sup) => (
@@ -262,14 +267,16 @@ export function ProductsManagement() {
               </option>
             ))}
           </select>
+          </FieldLabel>
 
-          <select
+          <FieldLabel htmlFor="product-filter-availability" label="Availability">
+          <select id="product-filter-availability"
             value={filters.availability}
             onChange={(e) => {
               setFilters({ ...filters, availability: e.target.value });
               setPage(1);
             }}
-            className="px-3 py-2 border border-gray-300 rounded-lg text-sm"
+            className="rounded-lg border border-border bg-card px-3 py-2 text-sm"
           >
             <option value="">All Availability</option>
             {AVAILABILITY_OPTIONS.map((opt) => (
@@ -278,6 +285,7 @@ export function ProductsManagement() {
               </option>
             ))}
           </select>
+          </FieldLabel>
         </div>
       </div>
 
@@ -307,14 +315,14 @@ export function ProductsManagement() {
       )}
 
       {/* Products Table */}
-      <div className="bg-white rounded-lg border border-gray-200 overflow-hidden">
+      <div className="overflow-x-auto rounded-xl border border-border bg-card shadow-sm">
         {loading ? (
           <div className="p-6 text-center">Loading...</div>
         ) : products.length === 0 ? (
-          <div className="p-6 text-center text-gray-500">No products found</div>
+          <div className="p-6 text-center text-muted-foreground">No products found</div>
         ) : (
           <table className="w-full text-sm">
-            <thead className="bg-gray-50 border-b">
+            <thead className="border-b border-border bg-secondary/60">
               <tr>
                 <th className="px-4 py-3 text-left">Name</th>
                 <th className="px-4 py-3 text-left">Category</th>
@@ -327,7 +335,7 @@ export function ProductsManagement() {
             </thead>
             <tbody>
               {products.map((product) => (
-                <tr key={product.id} className="border-b hover:bg-gray-50">
+                <tr key={product.id} className="border-b border-border hover:bg-muted/50">
                   <td className="px-4 py-3 font-medium">{product.name}</td>
                   <td className="px-4 py-3">{product.category_name}</td>
                   <td className="px-4 py-3">{product.supplier?.name || '-'}</td>
@@ -347,7 +355,7 @@ export function ProductsManagement() {
                   <td className="px-4 py-3 flex gap-2">
                     <button
                       onClick={() => handleEdit(product)}
-                      className="text-blue-600 hover:text-blue-800"
+                      className="text-primary hover:text-accent"
                     >
                       <Edit2 size={16} />
                     </button>
@@ -408,7 +416,7 @@ function ProductForm({
   editingId,
 }) {
   return (
-    <div className="bg-white p-6 rounded-lg border border-gray-200 max-h-[80vh] overflow-y-auto">
+    <div className="rounded-xl border border-border bg-card p-4 shadow-sm max-h-[80vh] overflow-y-auto sm:p-6">
       <h3 className="text-lg font-bold mb-6">
         {editingId ? 'Edit Product' : 'Add New Product'}
       </h3>
@@ -417,7 +425,7 @@ function ProductForm({
         {/* Basic Info */}
         <div>
           <h4 className="font-semibold text-gray-900 mb-4">Basic Information</h4>
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Input
               label="Product Name*"
               value={formData.name}
@@ -430,7 +438,8 @@ function ProductForm({
               onChange={(e) => setFormData({ ...formData, slug: e.target.value })}
               required
             />
-            <select
+            <FieldLabel htmlFor="product-category" label="Category">
+            <select id="product-category"
               className="px-3 py-2 border border-gray-300 rounded-lg"
               value={formData.category_id}
               onChange={(e) => setFormData({ ...formData, category_id: e.target.value })}
@@ -443,12 +452,14 @@ function ProductForm({
                 </option>
               ))}
             </select>
+            </FieldLabel>
             <Input
               label="Subcategory"
               value={formData.subcategory}
               onChange={(e) => setFormData({ ...formData, subcategory: e.target.value })}
             />
-            <select
+            <FieldLabel htmlFor="product-supplier" label="Supplier / Brand">
+            <select id="product-supplier"
               className="px-3 py-2 border border-gray-300 rounded-lg"
               value={formData.supplier_id}
               onChange={(e) => setFormData({ ...formData, supplier_id: e.target.value })}
@@ -460,6 +471,7 @@ function ProductForm({
                 </option>
               ))}
             </select>
+            </FieldLabel>
             <Input
               label="Supplier SKU"
               value={formData.supplier_sku}
@@ -477,7 +489,8 @@ function ProductForm({
             onChange={(e) => setFormData({ ...formData, short_description: e.target.value })}
             className="mb-4"
           />
-          <textarea
+          <label htmlFor="product-full-description" className="mb-1.5 block text-sm font-medium text-foreground">Full Description</label>
+          <textarea id="product-full-description"
             className="w-full px-3 py-2 border border-gray-300 rounded-lg"
             placeholder="Full Description"
             rows="4"
@@ -489,16 +502,17 @@ function ProductForm({
         {/* Pricing Section */}
         <div>
           <h4 className="font-semibold text-gray-900 mb-4">Pricing</h4>
-          <div className="grid grid-cols-2 gap-4 mb-4">
+          <div className="grid grid-cols-1 gap-4 mb-4 sm:grid-cols-2">
             <div>
-              <label className="block text-sm font-medium mb-2">Pricing Type</label>
-              <select
+              <label htmlFor="product-pricing-type" className="block text-sm font-medium mb-2">Pricing Type</label>
+              <select id="product-pricing-type"
                 value={formData.pricing_type}
                 onChange={(e) => {
                   setFormData({ ...formData, pricing_type: e.target.value });
                   if (e.target.value === 'tiered') {
                     setFormData(prev => ({ ...prev, base_price: '' }));
                   }
+
                 }}
                 className="w-full px-3 py-2 border border-gray-300 rounded-lg"
               >
@@ -544,7 +558,7 @@ function ProductForm({
           {formData.pricing_type === 'tiered' && (
             <div className="p-3 bg-blue-50 rounded-lg border border-blue-200">
               <h5 className="font-semibold mb-3">Pricing Tiers</h5>
-              <div className="grid grid-cols-3 gap-2 mb-3">
+              <div className="grid grid-cols-1 gap-2 mb-3 sm:grid-cols-3">
                 <Input
                   label="Min Qty"
                   type="number"
@@ -593,14 +607,15 @@ function ProductForm({
         {/* Inventory */}
         <div>
           <h4 className="font-semibold text-gray-900 mb-4">Inventory</h4>
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Input
               label="Stock Quantity"
               type="number"
               value={formData.stock_quantity}
               onChange={(e) => setFormData({ ...formData, stock_quantity: parseInt(e.target.value) })}
             />
-            <select
+            <FieldLabel htmlFor="product-availability" label="Availability">
+            <select id="product-availability"
               className="px-3 py-2 border border-gray-300 rounded-lg"
               value={formData.availability}
               onChange={(e) => setFormData({ ...formData, availability: e.target.value })}
@@ -611,13 +626,14 @@ function ProductForm({
                 </option>
               ))}
             </select>
+            </FieldLabel>
           </div>
         </div>
 
         {/* Attributes (Custom Fields) */}
         <div>
           <h4 className="font-semibold text-gray-900 mb-4">Product Attributes</h4>
-          <div className="grid grid-cols-2 gap-2 mb-3">
+          <div className="grid grid-cols-1 gap-2 mb-3 sm:grid-cols-2">
             <Input
               label="Attribute Name"
               placeholder="e.g., Warranty, Material, Size"
@@ -688,6 +704,15 @@ function ProductForm({
           </Button>
         </div>
       </form>
+    </div>
+  );
+}
+
+function FieldLabel({ htmlFor, label, children }) {
+  return (
+    <div className="space-y-1.5">
+      <label htmlFor={htmlFor} className="block text-sm font-medium text-foreground">{label}</label>
+      {React.cloneElement(children, { className: `${children.props.className || ""} w-full` })}
     </div>
   );
 }

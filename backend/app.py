@@ -5,7 +5,7 @@ Main entry point for the Surgical And Scientific Solutions API
 import os
 from flask import Flask, jsonify, send_from_directory
 from flask_cors import CORS
-from flask_jwt_extended import JWTManager
+import importlib
 from dotenv import load_dotenv
 
 from config import config
@@ -40,8 +40,18 @@ def create_app(config_name=None):
             "allow_headers": ["Content-Type", "Authorization"],
             "supports_credentials": True
         }
-    })
+    }, automatic_options=True)
     
+    try:
+        JWTManager = importlib.import_module('flask_jwt_extended').JWTManager
+    except ModuleNotFoundError as error:
+        if error.name == 'flask_jwt_extended':
+            raise RuntimeError(
+                'flask-jwt-extended is required. Install it with: '
+                'pip install flask-jwt-extended'
+            ) from error
+        raise
+
     jwt = JWTManager(app)
     
     # Serve uploaded files
@@ -55,16 +65,24 @@ def create_app(config_name=None):
     # Register blueprints with API prefix
     api_prefix = app.config.get('API_BASE_URL', '/api/v1')
     
+    def register_api_blueprint(blueprint):
+        """Keep each blueprint's resource prefix under the shared API prefix."""
+        resource_prefix = blueprint.url_prefix or ''
+        app.register_blueprint(
+            blueprint,
+            url_prefix=f"{api_prefix}{resource_prefix}"
+        )
+
     # Public routes
-    app.register_blueprint(auth_bp, url_prefix=api_prefix)
-    app.register_blueprint(products_bp, url_prefix=api_prefix)
-    app.register_blueprint(categories_bp, url_prefix=api_prefix)
-    app.register_blueprint(enquiries_bp, url_prefix=api_prefix)
-    app.register_blueprint(settings_bp, url_prefix=api_prefix)
-    
+    register_api_blueprint(auth_bp)
+    register_api_blueprint(products_bp)
+    register_api_blueprint(categories_bp)
+    register_api_blueprint(enquiries_bp)
+    register_api_blueprint(settings_bp)
+
     # Admin routes
-    app.register_blueprint(suppliers_bp, url_prefix=api_prefix)
-    app.register_blueprint(admin_products_bp, url_prefix=api_prefix)
+    register_api_blueprint(suppliers_bp)
+    register_api_blueprint(admin_products_bp)
     
     # Health check endpoint
     @app.route('/health', methods=['GET'])

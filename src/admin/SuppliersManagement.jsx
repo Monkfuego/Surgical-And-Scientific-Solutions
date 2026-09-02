@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { suppliersAPI } from '../api';
-import { Button } from '../../components/ui/button';
-import { Input } from '../../components/ui/input';
+import { suppliersAPI } from './api';
+import { Button } from '../components/ui/button';
+import { Input } from '../components/ui/input';
 import { Trash2, Edit2, Plus } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 
@@ -27,8 +27,8 @@ export function SuppliersManagement() {
     try {
       setLoading(true);
       const res = await suppliersAPI.getAll(page, 20, search);
-      setSuppliers(res.data.items);
-      setTotalPages(res.data.pagination?.pages || 1);
+      setSuppliers(Array.isArray(res?.data?.items) ? res.data.items : []);
+      setTotalPages(res?.data?.pagination?.pages || 1);
     } catch (error) {
       toast.error(error.message || 'Failed to fetch suppliers');
     } finally {
@@ -87,9 +87,11 @@ export function SuppliersManagement() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex justify-between items-center">
-        <div className="flex-1 max-w-md">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="w-full sm:max-w-md">
           <Input
+            id="supplier-search"
+            label="Search suppliers"
             placeholder="Search suppliers..."
             value={search}
             onChange={(e) => {
@@ -112,7 +114,7 @@ export function SuppliersManagement() {
               payment_terms: '',
             });
           }}
-          className="bg-blue-600 text-white"
+          className="w-full bg-primary text-primary-foreground hover:bg-primary/90 sm:w-auto"
         >
           <Plus size={18} className="mr-2" />
           Add Supplier
@@ -121,11 +123,11 @@ export function SuppliersManagement() {
 
       {/* Form */}
       {showForm && (
-        <div className="bg-white p-6 rounded-lg border border-gray-200">
-          <h3 className="text-lg font-bold mb-4">
+        <div className="rounded-xl border border-border bg-card p-4 shadow-sm sm:p-6">
+          <h3 className="mb-4 text-lg font-bold text-primary">
             {editingId ? 'Edit Supplier' : 'Add New Supplier'}
           </h3>
-          <form onSubmit={handleSubmit} className="grid grid-cols-2 gap-4">
+          <form onSubmit={handleSubmit} className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Input
               label="Name*"
               value={formData.name}
@@ -153,7 +155,7 @@ export function SuppliersManagement() {
               label="Address"
               value={formData.address}
               onChange={(e) => setFormData({ ...formData, address: e.target.value })}
-              className="col-span-2"
+              className="sm:col-span-2"
             />
             <Input
               label="Tax ID"
@@ -165,8 +167,8 @@ export function SuppliersManagement() {
               value={formData.payment_terms}
               onChange={(e) => setFormData({ ...formData, payment_terms: e.target.value })}
             />
-            <div className="col-span-2 flex gap-2">
-              <Button type="submit" className="bg-green-600 text-white">
+            <div className="flex gap-2 sm:col-span-2">
+              <Button type="submit" className="bg-primary text-primary-foreground hover:bg-primary/90">
                 {editingId ? 'Update' : 'Create'}
               </Button>
               <Button
@@ -182,14 +184,14 @@ export function SuppliersManagement() {
       )}
 
       {/* Table */}
-      <div className="bg-white rounded-lg border border-gray-200 overflow-hidden">
+      <div className="overflow-x-auto rounded-xl border border-border bg-card shadow-sm">
         {loading ? (
           <div className="p-6 text-center">Loading...</div>
         ) : suppliers.length === 0 ? (
-          <div className="p-6 text-center text-gray-500">No suppliers found</div>
+          <div className="p-6 text-center text-muted-foreground">No suppliers found</div>
         ) : (
           <table className="w-full">
-            <thead className="bg-gray-50 border-b">
+            <thead className="border-b border-border bg-secondary/60">
               <tr>
                 <th className="px-6 py-3 text-left text-sm font-semibold">Name</th>
                 <th className="px-6 py-3 text-left text-sm font-semibold">Company</th>
@@ -200,7 +202,7 @@ export function SuppliersManagement() {
             </thead>
             <tbody>
               {suppliers.map((supplier) => (
-                <tr key={supplier.id} className="border-b hover:bg-gray-50">
+                <tr key={supplier.id} className="border-b border-border hover:bg-muted/50">
                   <td className="px-6 py-4">{supplier.name}</td>
                   <td className="px-6 py-4">{supplier.company}</td>
                   <td className="px-6 py-4">{supplier.email || '-'}</td>
@@ -208,7 +210,7 @@ export function SuppliersManagement() {
                   <td className="px-6 py-4 flex gap-2">
                     <button
                       onClick={() => handleEdit(supplier)}
-                      className="text-blue-600 hover:text-blue-800"
+                      className="text-primary hover:text-accent"
                       title="Edit"
                     >
                       <Edit2 size={18} />

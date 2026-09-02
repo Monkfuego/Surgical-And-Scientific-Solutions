@@ -1,9 +1,10 @@
 import { Toaster } from "@/components/ui/toaster"
 import { QueryClientProvider } from '@tanstack/react-query'
 import { queryClientInstance } from '@/lib/query-client'
-import { BrowserRouter as Router, Route, Routes } from 'react-router-dom';
+import { BrowserRouter as Router, Navigate, Route, Routes } from 'react-router-dom';
 import PageNotFound from './lib/PageNotFound';
 import { AuthProvider, useAuth } from '@/lib/AuthContext';
+import { CartProvider } from '@/lib/cartContext';
 import UserNotRegisteredError from '@/components/UserNotRegisteredError';
 import ScrollToTop from './components/ScrollToTop';
 import Layout from '@/components/Layout';
@@ -16,15 +17,16 @@ import Contact from '@/pages/Contact';
 import RequestQuote from '@/pages/RequestQuote';
 import Login from '@/pages/Login';
 import Register from '@/pages/Register';
-import { AdminLayout, Dashboard, SuppliersManagement, ProductsManagement } from '@/admin';
+import Cart from '@/pages/Cart';
+import { AdminLayout, Dashboard, SuppliersManagement, ProductsManagement, HeroManagement, CartsManagement } from '@/admin';
 
 const AuthenticatedApp = () => {
   const { isLoadingAuth, isLoadingPublicSettings, authError, navigateToLogin, user } = useAuth();
 
   if (isLoadingPublicSettings || isLoadingAuth) {
     return (
-      <div className="fixed inset-0 flex items-center justify-center">
-        <div className="w-8 h-8 border-4 border-slate-200 border-t-slate-800 rounded-full animate-spin"></div>
+      <div className="fixed inset-0 flex items-center justify-center bg-background">
+        <div className="w-8 h-8 border-4 border-border border-t-accent rounded-full animate-spin"></div>
       </div>
     );
   }
@@ -38,25 +40,26 @@ const AuthenticatedApp = () => {
     }
   }
 
-  // Check if user is admin
   const isAdmin = user?.role === 'admin';
 
   return (
     <Routes>
-      {/* Admin Routes */}
       {isAdmin && (
         <Route element={<AdminLayout />}>
           <Route path="/admin" element={<Dashboard />} />
           <Route path="/admin/suppliers" element={<SuppliersManagement />} />
           <Route path="/admin/products" element={<ProductsManagement />} />
+          <Route path="/admin/hero" element={<HeroManagement />} />
+          <Route path="/admin/carts" element={<CartsManagement />} />
         </Route>
       )}
+      {!isAdmin && <Route path="/admin/*" element={<Navigate to="/login?returnTo=/admin" replace />} />}
 
-      {/* Public Routes */}
       <Route element={<Layout />}>
         <Route path="/" element={<Home />} />
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
+        <Route path="/cart" element={<Cart />} />
         <Route path="/products" element={<Products />} />
         <Route path="/products/:slug" element={<ProductDetail />} />
         <Route path="/about" element={<About />} />
@@ -72,13 +75,15 @@ const AuthenticatedApp = () => {
 function App() {
   return (
     <AuthProvider>
-      <QueryClientProvider client={queryClientInstance}>
-        <Router>
-          <ScrollToTop />
-          <AuthenticatedApp />
-        </Router>
-        <Toaster />
-      </QueryClientProvider>
+      <CartProvider>
+        <QueryClientProvider client={queryClientInstance}>
+          <Router>
+            <ScrollToTop />
+            <AuthenticatedApp />
+          </Router>
+          <Toaster />
+        </QueryClientProvider>
+      </CartProvider>
     </AuthProvider>
   )
 }

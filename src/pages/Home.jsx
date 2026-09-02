@@ -1,48 +1,63 @@
 import React from "react";
 import { Link } from "react-router-dom";
-import { ArrowRight, Search, ShieldCheck, Truck, Stethoscope, FlaskConical, Boxes } from "lucide-react";
+import { ArrowRight, Search, Truck, Stethoscope, FlaskConical, Boxes } from "lucide-react";
 import { CATEGORIES } from "@/lib/categories";
-import { HERO_IMAGE } from "@/lib/categoryImages";
 import { categoryImage } from "@/lib/categoryImages";
+import { getHeroImages } from "@/lib/heroImages";
 import { Image } from "@/components/ui/image";
 import ProductCard from "@/components/ProductCard";
 import { useProducts } from "@/hooks/useProducts";
 
 export default function Home() {
   const { data: products = [], isLoading } = useProducts();
+  const [heroImages, setHeroImages] = React.useState(getHeroImages);
+  const [heroIndex, setHeroIndex] = React.useState(0);
   const featured = products.filter((p) => p.featured).slice(0, 8);
-  const showcase = featured.length ? featured : products.slice(0, 8);
+
+  React.useEffect(() => {
+    const refresh = () => {
+      setHeroImages(getHeroImages());
+      setHeroIndex(0);
+    };
+    window.addEventListener("sss-hero-images-updated", refresh);
+    return () => window.removeEventListener("sss-hero-images-updated", refresh);
+  }, []);
+
+  React.useEffect(() => {
+    if (heroImages.length < 2) return undefined;
+    const timer = window.setInterval(() => setHeroIndex((index) => (index + 1) % heroImages.length), 5000);
+    return () => window.clearInterval(timer);
+  }, [heroImages.length]);
 
   return (
     <div>
-      {/* HERO */}
-      <section className="relative border-b border-border bg-secondary/40 overflow-hidden">
-        <div className="mx-auto grid max-w-7xl items-center gap-6 px-6 py-8 lg:min-h-[calc(100vh-7rem)] lg:grid-cols-12 lg:gap-8 lg:py-8">
-          <div className="lg:col-span-7 animate-fade-up">
+      <section className="relative isolate min-h-[620px] overflow-hidden border-b border-border bg-primary text-primary-foreground">
+        {heroImages.map((image, index) => (
+          <div key={image.id} className={`absolute inset-0 -z-10 transition-opacity duration-1000 ${index === heroIndex ? "opacity-100" : "opacity-0"}`}>
+            <img src={image.url} alt="" className="h-full w-full object-cover" />
+          </div>
+        ))}
+        <div className="absolute inset-0 -z-[5] bg-slate-950/65" />
+        <div className="mx-auto flex min-h-[620px] max-w-7xl items-center px-4 py-16 sm:px-6 lg:px-8">
+          <div className="max-w-3xl animate-fade-up">
             <div className="flex items-center gap-2 label-caps text-accent">
               <span className="h-px w-8 bg-accent" />
               Surgical And Scientific Solution
             </div>
-            <h1 className="mt-4 font-display font-bold text-primary text-4xl sm:text-5xl lg:text-6xl leading-[1.05] tracking-tight text-balance">
+            <h1 className="mt-4 font-display font-bold text-4xl leading-[1.05] tracking-tight text-balance sm:text-5xl lg:text-6xl">
               Precision instruments for modern medicine.
             </h1>
-            <p className="mt-5 text-lg text-muted-foreground max-w-xl leading-relaxed">
+            <p className="mt-5 max-w-xl text-lg leading-relaxed text-primary-foreground/75">
               Supplying medical, surgical, scientific and hospital essentials with
               reliability and professional service — across hospitals, clinics,
               operating theatres and healthcare institutions.
             </p>
             <div className="mt-6 flex flex-wrap items-center gap-3">
-              <Link
-                to="/products"
-                className="inline-flex items-center gap-2 rounded-md bg-primary px-6 py-3.5 text-sm font-semibold text-primary-foreground hover:bg-primary/90 transition-colors"
-              >
+              <Link to="/products" className="inline-flex items-center gap-2 rounded-md bg-accent px-6 py-3.5 text-sm font-semibold text-primary hover:bg-accent/90 transition-colors">
                 Browse Master Catalogue
                 <ArrowRight className="h-4 w-4" />
               </Link>
-              <Link
-                to="/request-quote"
-                className="inline-flex items-center gap-2 rounded-md border border-border bg-background px-6 py-3.5 text-sm font-semibold text-primary hover:border-accent hover:text-accent transition-colors"
-              >
+              <Link to="/request-quote" className="inline-flex items-center gap-2 rounded-md border border-primary-foreground/30 bg-primary-foreground/10 px-6 py-3.5 text-sm font-semibold text-primary-foreground hover:border-accent hover:text-accent transition-colors">
                 <Search className="h-4 w-4" />
                 Request a Quote
               </Link>
@@ -54,21 +69,10 @@ export default function Home() {
               <Stat value="B2B" label="Procurement Ready" />
             </div>
           </div>
-
-          <div className="lg:col-span-5 animate-fade-up lg:justify-self-end" style={{ animationDelay: "0.1s" }}>
-            <div className="relative max-w-[520px] w-full">
-              <div className="absolute -inset-4 bg-gradient-to-tr from-accent/10 to-transparent rounded-2xl blur-2xl" />
-              <div className="relative aspect-[4/5] max-h-[420px] rounded-xl overflow-hidden border border-border shadow-xl lg:max-h-[390px]">
-                <Image src={HERO_IMAGE} alt="Surgical instrument detail" className="h-full w-full" fittingType="fill" />
-              </div>
-              <div className="absolute -bottom-4 -left-4 hidden sm:flex items-center gap-2 rounded-lg bg-background border border-border shadow-lg px-4 py-3">
-                <ShieldCheck className="h-5 w-5 text-accent" />
-                <div>
-                  <div className="text-xs font-semibold text-primary">Sterile-processed</div>
-                  <div className="label-caps text-muted-foreground">Quality assured</div>
-                </div>
-              </div>
-            </div>
+          <div className="absolute bottom-7 left-1/2 flex -translate-x-1/2 gap-2">
+            {heroImages.map((image, index) => (
+              <button key={image.id} type="button" aria-label={`Show hero slide ${index + 1}`} onClick={() => setHeroIndex(index)} className={`h-2 rounded-full transition-all ${index === heroIndex ? "w-8 bg-accent" : "w-2 bg-primary-foreground/50"}`} />
+            ))}
           </div>
         </div>
       </section>
@@ -80,7 +84,7 @@ export default function Home() {
             <Link
               key={cat.slug}
               to={`/products?category=${cat.slug}`}
-              className="group relative flex flex-col rounded-lg border border-border bg-card overflow-hidden hover:border-accent/60 hover:shadow-md transition-all duration-300 animate-fade-up"
+              className="group relative flex flex-col rounded-lg bg-card overflow-hidden hover:shadow-md transition-all duration-300 animate-fade-up"
               style={{ animationDelay: `${i * 0.04}s` }}
             >
               <div className="relative aspect-[4/3] bg-muted overflow-hidden">
@@ -90,7 +94,6 @@ export default function Home() {
                   className="h-full w-full transition-transform duration-500 group-hover:scale-105"
                   fittingType="fill"
                 />
-                <div className="absolute inset-0 bg-gradient-to-t from-primary/40 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
               </div>
               <div className="p-4">
                 <h3 className="font-display font-semibold text-sm text-primary group-hover:text-accent transition-colors leading-snug">
@@ -110,11 +113,11 @@ export default function Home() {
       <Section eyebrow="Our Product Range" title="Featured products" link={{ to: "/products", label: "View all products" }}>
         {isLoading ? (
           <SkeletonGrid />
-        ) : showcase.length === 0 ? (
+        ) : featured.length === 0 ? (
           <EmptyState />
         ) : (
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-            {showcase.map((p) => (
+            {featured.map((p) => (
               <ProductCard key={p.id} product={p} />
             ))}
           </div>

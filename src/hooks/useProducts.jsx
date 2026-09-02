@@ -1,6 +1,9 @@
-import { useQuery } from "@tanstack/react-query";
+import * as React from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 
-const PRODUCTS = [
+const STORAGE_KEY = "sss_products";
+
+const PRODUCT_SEED = [
   {
     id: "bp-01",
     slug: "digital-blood-pressure-monitor",
@@ -193,10 +196,35 @@ const PRODUCTS = [
   },
 ];
 
+const ensureLocalProducts = () => {
+  if (typeof window === "undefined") return PRODUCT_SEED;
+
+  const stored = localStorage.getItem(STORAGE_KEY);
+  if (!stored) {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(PRODUCT_SEED));
+    return PRODUCT_SEED;
+  }
+
+  try {
+    const parsed = JSON.parse(stored);
+    return Array.isArray(parsed) && parsed.length ? parsed : PRODUCT_SEED;
+  } catch {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(PRODUCT_SEED));
+    return PRODUCT_SEED;
+  }
+};
+
 export function useProducts() {
+  const queryClient = useQueryClient();
+  React.useEffect(() => {
+    const refresh = () => queryClient.invalidateQueries({ queryKey: ["products"] });
+    window.addEventListener("sss-products-updated", refresh);
+    return () => window.removeEventListener("sss-products-updated", refresh);
+  }, [queryClient]);
+
   return useQuery({
     queryKey: ["products"],
-    queryFn: async () => PRODUCTS,
+    queryFn: async () => ensureLocalProducts(),
     staleTime: 1000 * 60 * 5,
   });
 }

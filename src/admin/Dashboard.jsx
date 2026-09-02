@@ -1,13 +1,11 @@
 import React, { useState, useEffect } from 'react';
-import { productsAPI, categoriesAPI, suppliersAPI } from '../api';
-import { Package, Users, MessageSquare, TrendingUp } from 'lucide-react';
+import { productsAPI, suppliersAPI, categoriesAPI } from './api';
+import { Package, Users, MessageSquare, TrendingUp, ShoppingCart, IndianRupee } from 'lucide-react';
+import { Link } from 'react-router-dom';
 
 export function Dashboard() {
-  const [stats, setStats] = useState({
-    totalProducts: 0,
-    totalSuppliers: 0,
-    totalCategories: 0,
-  });
+  const [stats, setStats] = useState({ totalProducts: 0, totalSuppliers: 0, totalCategories: 0, activeCarts: 0, cartValue: 0, cartItems: 0 });
+  const [activeCarts, setActiveCarts] = useState([]);
 
   useEffect(() => {
     const fetchStats = async () => {
@@ -17,61 +15,70 @@ export function Dashboard() {
           suppliersAPI.getAll(1, 1),
           categoriesAPI.getAll(),
         ]);
-        
-        setStats({
-          totalProducts: products.data.pagination?.total || 0,
-          totalSuppliers: suppliers.data.pagination?.total || 0,
-          totalCategories: categories.data?.length || 0,
-        });
+
+        setStats((current) => ({
+          ...current,
+          totalProducts:           products?.data?.pagination?.total || 0,
+          totalSuppliers:           suppliers?.data?.pagination?.total || 0,
+          totalCategories:           Array.isArray(categories?.data) ? categories.data.length : 0,
+        }));
       } catch (error) {
         console.error('Failed to fetch stats:', error);
       }
     };
 
+    const readActiveCarts = () => {
+      try {
+        const raw = localStorage.getItem('sss_cart_v1');
+        const items = raw ? JSON.parse(raw) : [];
+        const grouped = Object.values(items.reduce((acc, item) => {
+          const userKey = item.userEmail || 'guest@example.com';
+          acc[userKey] = acc[userKey] || { userEmail: userKey, userName: item.userName || 'Guest', items: [] };
+          acc[userKey].items.push(item);
+          return acc;
+        }, {}));
+        setActiveCarts(grouped);
+        setStats((current) => ({
+          ...current,
+          activeCarts: grouped.length,
+          cartItems: grouped.reduce((sum, cart) => sum + cart.items.reduce((count, item) => count + Number(item.quantity || 0), 0), 0),
+          cartValue: grouped.reduce((sum, cart) => sum + cart.items.reduce((value, item) => value + Number(item.price || 0) * Number(item.quantity || 0), 0), 0),
+        }));
+      } catch {
+        setActiveCarts([]);
+      }
+    };
+
     fetchStats();
+    readActiveCarts();
+    window.addEventListener('sss-cart-updated', readActiveCarts);
+    return () => window.removeEventListener('sss-cart-updated', readActiveCarts);
   }, []);
 
   const statCards = [
-    {
-      title: 'Total Products',
-      value: stats.totalProducts,
-      icon: Package,
-      color: 'blue',
-    },
-    {
-      title: 'Total Suppliers',
-      value: stats.totalSuppliers,
-      icon: TrendingUp,
-      color: 'green',
-    },
-    {
-      title: 'Total Categories',
-      value: stats.totalCategories,
-      icon: Users,
-      color: 'purple',
-    },
+    { title: 'Total Products', value: stats.totalProducts, icon: Package, color: 'blue' },
+    { title: 'Total Suppliers', value: stats.totalSuppliers, icon: TrendingUp, color: 'green' },
+    { title: 'Total Categories', value: stats.totalCategories, icon: Users, color: 'purple' },
+    { title: 'Active Carts', value: stats.activeCarts, icon: ShoppingCart, color: 'green' },
+    { title: 'Cart Value', value: `₹${stats.cartValue.toLocaleString('en-IN')}`, icon: IndianRupee, color: 'gold' },
+    { title: 'Items In Carts', value: stats.cartItems, icon: TrendingUp, color: 'purple' },
   ];
 
   return (
     <div className="space-y-6">
-      <h1 className="text-3xl font-bold text-gray-900">Welcome to Admin Panel</h1>
+      <div><h1 className="font-display text-2xl font-bold text-primary sm:text-3xl">Welcome to Admin Panel</h1><p className="mt-1 text-sm text-muted-foreground">Monitor your catalogue and customer activity.</p></div>
 
-      {/* Stats Grid */}
-      <div className="grid grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {statCards.map((card, idx) => {
           const Icon = card.icon;
-          const colorClasses = {
-            blue: 'bg-blue-50 text-blue-600',
-            green: 'bg-green-50 text-green-600',
-            purple: 'bg-purple-50 text-purple-600',
-          };
+          const colorClasses = { blue: 'bg-primary/10 text-primary', green: 'bg-accent/20 text-primary', purple: 'bg-secondary text-primary', gold: 'bg-accent/30 text-primary' };
 
           return (
-            <div key={idx} className="bg-white p-6 rounded-lg border border-gray-200">
+            <div key={idx} className="rounded-xl border border-border bg-card p-5 shadow-sm sm:p-6">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-gray-600 text-sm font-medium">{card.title}</p>
-                  <p className="text-3xl font-bold text-gray-900 mt-2">{card.value}</p>
+                  <p className="text-sm font-medium text-muted-foreground">{card.title}</p>
+                  <p className="mt-2 text-3xl font-bold text-primary">{card.value}</p>
                 </div>
                 <div className={`p-4 rounded-lg ${colorClasses[card.color]}`}>
                   <Icon size={24} />
@@ -82,32 +89,60 @@ export function Dashboard() {
         })}
       </div>
 
-      {/* Quick Actions */}
-      <div className="bg-white p-6 rounded-lg border border-gray-200">
-        <h2 className="text-xl font-bold text-gray-900 mb-4">Quick Start</h2>
-        <div className="grid grid-cols-3 gap-4">
-          <div className="p-4 bg-blue-50 rounded-lg border border-blue-200 text-center cursor-pointer hover:shadow-md transition">
-            <Package className="mx-auto mb-2 text-blue-600" size={24} />
-            <p className="font-semibold text-gray-900">Add Products</p>
-            <p className="text-sm text-gray-600 mt-1">Create and manage your products</p>
-          </div>
-          <div className="p-4 bg-green-50 rounded-lg border border-green-200 text-center cursor-pointer hover:shadow-md transition">
-            <TrendingUp className="mx-auto mb-2 text-green-600" size={24} />
-            <p className="font-semibold text-gray-900">Manage Suppliers</p>
-            <p className="text-sm text-gray-600 mt-1">Track brands and suppliers</p>
-          </div>
-          <div className="p-4 bg-purple-50 rounded-lg border border-purple-200 text-center cursor-pointer hover:shadow-md transition">
-            <MessageSquare className="mx-auto mb-2 text-purple-600" size={24} />
-            <p className="font-semibold text-gray-900">View Enquiries</p>
-            <p className="text-sm text-gray-600 mt-1">Check customer enquiries</p>
-          </div>
+      <div className="rounded-xl border border-border bg-card p-5 shadow-sm sm:p-6">
+        <h2 className="mb-4 font-display text-xl font-bold text-primary">Quick Start</h2>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <Link to="/admin/products" className="rounded-lg border border-primary/15 bg-primary/5 p-4 text-center transition hover:shadow-md">
+            <Package className="mx-auto mb-2 text-primary" size={24} />
+            <p className="font-semibold text-primary">Add Products</p>
+            <p className="mt-1 text-sm text-muted-foreground">Create and manage your products</p>
+          </Link>
+          <Link to="/admin/suppliers" className="rounded-lg border border-accent/30 bg-accent/10 p-4 text-center transition hover:shadow-md">
+            <TrendingUp className="mx-auto mb-2 text-primary" size={24} />
+            <p className="font-semibold text-primary">Manage Suppliers</p>
+            <p className="mt-1 text-sm text-muted-foreground">Track brands and suppliers</p>
+          </Link>
+          <Link to="/admin/carts" className="rounded-lg border border-secondary bg-secondary/60 p-4 text-center transition hover:shadow-md">
+            <ShoppingCart className="mx-auto mb-2 text-primary" size={24} />
+            <p className="font-semibold text-primary">View Active Carts</p>
+            <p className="mt-1 text-sm text-muted-foreground">Open customer selections and contact them</p>
+          </Link>
         </div>
       </div>
 
-      {/* Features Info */}
-      <div className="bg-blue-50 p-6 rounded-lg border border-blue-200">
-        <h2 className="text-xl font-bold text-blue-900 mb-4">Features Available</h2>
-        <ul className="grid grid-cols-2 gap-4 text-blue-800">
+      <div className="rounded-xl border border-border bg-card p-5 shadow-sm sm:p-6">
+        <div className="flex items-center justify-between mb-4">
+          <h2 className="font-display text-xl font-bold text-primary">Active carts</h2>
+          <span className="inline-flex items-center gap-2 rounded-full bg-accent/20 px-3 py-1 text-sm font-medium text-primary"><ShoppingCart size={14} /> {activeCarts.length} users</span>
+        </div>
+
+        {activeCarts.length === 0 ? (
+          <p className="text-sm text-muted-foreground">No active carts right now.</p>
+        ) : (
+          <div className="space-y-3">
+            {activeCarts.map((cart) => (
+              <Link to="/admin/carts" key={cart.userEmail} className="block rounded-lg border border-border bg-muted/40 p-4 hover:border-accent">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <p className="font-semibold text-primary">{cart.userName}</p>
+                    <p className="text-xs text-muted-foreground">{cart.userEmail}</p>
+                  </div>
+                  <span className="rounded-full bg-primary/10 px-2 py-1 text-xs font-medium text-primary">{cart.items.length} items</span>
+                </div>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {cart.items.slice(0, 5).map((item) => (
+                    <span key={`${cart.userEmail}-${item.id}`} className="rounded-full border border-border bg-card px-2 py-1 text-xs text-foreground/70">{item.name}</span>
+                  ))}
+                </div>
+              </Link>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <div className="rounded-xl border border-accent/30 bg-accent/10 p-5 sm:p-6">
+        <h2 className="mb-4 font-display text-xl font-bold text-primary">Features Available</h2>
+        <ul className="grid grid-cols-1 gap-3 text-sm text-primary sm:grid-cols-2 sm:gap-4">
           <li>✓ Flexible product pricing (fixed or tiered)</li>
           <li>✓ Minimum Order Quantity (MOQ) toggle</li>
           <li>✓ Custom product attributes</li>

@@ -1,6 +1,6 @@
 import React, { useMemo } from "react";
 import { useParams, Link } from "react-router-dom";
-import { ArrowRight, Check, Loader2, Package } from "lucide-react";
+import { ArrowRight, Check, Loader2, Package, ShoppingCart } from "lucide-react";
 import { getCategory } from "@/lib/categories";
 import { categoryImage } from "@/lib/categoryImages";
 import { Image } from "@/components/ui/image";
@@ -8,10 +8,12 @@ import Breadcrumbs from "@/components/Breadcrumbs";
 import ProductCard from "@/components/ProductCard";
 import EnquiryForm from "@/components/EnquiryForm";
 import { useProducts } from "@/hooks/useProducts";
+import { useCart } from "@/lib/cartContext";
 
 export default function ProductDetail() {
   const { slug } = useParams();
   const { data: products = [], isLoading } = useProducts();
+  const { addBuy } = useCart();
 
   const product = useMemo(
     () => products.find((p) => p.slug === slug),
@@ -40,33 +42,33 @@ export default function ProductDetail() {
 
   const cat = getCategory(product.category);
   const img = product.image || categoryImage(product.category);
-
-  // Related: same category, exclude self
-  const related = products
-    .filter((p) => p.category === product.category && p.id !== product.id)
-    .slice(0, 4);
-
+  const related = products.filter((p) => p.category === product.category && p.id !== product.id).slice(0, 4);
   const isSterilizable = ["surgical-instruments", "sterilization", "hospital-essentials"].includes(product.category);
+
+  const handleAddToCart = () => {
+    addBuy({
+      productId: product.id,
+      name: product.name,
+      slug: product.slug,
+      category: product.category,
+      image: product.image || "",
+      price: Number(product.base_price || product.price || 0),
+      mrp: Number(product.base_price || product.price || 0),
+      quantity: 1,
+      brand: product.brand || cat?.name || "SSS",
+      variationKey: product.subcategory || "default",
+    });
+  };
 
   return (
     <div>
-      {/* Breadcrumbs */}
       <div className="border-b border-border bg-secondary/30">
         <div className="mx-auto max-w-7xl px-6 py-4">
-          <Breadcrumbs
-            items={[
-              { label: "Home", to: "/" },
-              { label: "Products", to: "/products" },
-              ...(cat ? [{ label: cat.name, to: `/products?category=${cat.slug}` }] : []),
-              { label: product.name },
-            ]}
-          />
+          <Breadcrumbs items={[{ label: "Home", to: "/" }, { label: "Products", to: "/products" }, ...(cat ? [{ label: cat.name, to: `/products?category=${cat.slug}` }] : []), { label: product.name }]} />
         </div>
       </div>
 
-      {/* Top: gallery + summary */}
       <div className="mx-auto max-w-7xl px-6 py-10 grid lg:grid-cols-12 gap-10">
-        {/* Gallery */}
         <div className="lg:col-span-7">
           <div className="relative aspect-[4/3] rounded-xl overflow-hidden border border-border bg-muted">
             <Image src={img} alt={product.name} className="h-full w-full" fittingType="fill" />
@@ -86,23 +88,12 @@ export default function ProductDetail() {
           </div>
         </div>
 
-        {/* Summary */}
         <div className="lg:col-span-5">
-          <div className="flex items-center gap-2 label-caps text-accent">
-            <span className="h-px w-6 bg-accent" />
-            {cat?.name}
-          </div>
-          <h1 className="mt-3 font-display font-bold text-3xl text-primary tracking-tight leading-tight">
-            {product.name}
-          </h1>
-          {product.subcategory && (
-            <p className="mt-2 text-sm text-muted-foreground">{product.subcategory}</p>
-          )}
-          {product.short_description && (
-            <p className="mt-4 text-foreground/80 leading-relaxed">{product.short_description}</p>
-          )}
+          <div className="flex items-center gap-2 label-caps text-accent"><span className="h-px w-6 bg-accent" />{cat?.name}</div>
+          <h1 className="mt-3 font-display font-bold text-3xl text-primary tracking-tight leading-tight">{product.name}</h1>
+          {product.subcategory && <p className="mt-2 text-sm text-muted-foreground">{product.subcategory}</p>}
+          {product.short_description && <p className="mt-4 text-foreground/80 leading-relaxed">{product.short_description}</p>}
 
-          {/* Quick facts */}
           <div className="mt-6 rounded-lg border border-border divide-y divide-border">
             <FactRow label="Category" value={cat?.name} />
             {product.subcategory && <FactRow label="Subcategory" value={product.subcategory} />}
@@ -112,23 +103,15 @@ export default function ProductDetail() {
           </div>
 
           <div className="mt-6 flex flex-col sm:flex-row gap-3">
-            <Link
-              to="/request-quote"
-              className="flex-1 inline-flex items-center justify-center gap-2 rounded-md bg-accent px-6 py-3.5 text-sm font-semibold text-primary hover:bg-accent/90 transition-colors"
-            >
+            <button onClick={handleAddToCart} className="flex-1 inline-flex items-center justify-center gap-2 rounded-md bg-primary px-6 py-3.5 text-sm font-semibold text-primary-foreground hover:bg-primary/90 transition-colors">
+              <ShoppingCart className="h-4 w-4" /> Add to cart
+            </button>
+            <Link to="/request-quote" className="flex-1 inline-flex items-center justify-center gap-2 rounded-md bg-accent px-6 py-3.5 text-sm font-semibold text-primary hover:bg-accent/90 transition-colors">
               Request Quote <ArrowRight className="h-4 w-4" />
             </Link>
-            <a
-              href="tel:+91 7877306409"
-              className="inline-flex items-center justify-center gap-2 rounded-md border border-border px-6 py-3.5 text-sm font-semibold text-primary hover:border-accent hover:text-accent transition-colors"
-            >
-              Ask about this product
-            </a>
           </div>
 
-          <p className="mt-4 text-xs text-muted-foreground">
-            Interested in this product? Tell us what you need and our team will get back to you.
-          </p>
+          <p className="mt-4 text-xs text-muted-foreground">Interested in this product? Tell us what you need and our team will get back to you.</p>
         </div>
       </div>
 

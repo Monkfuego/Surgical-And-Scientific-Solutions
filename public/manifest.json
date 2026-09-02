@@ -1,0 +1,9 @@
+{
+  "name": "Surgical And Scientific Solutions",
+  "short_name": "SSS",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#fbfaf5",
+  "theme_color": "#a52f2f",
+  "description": "Medical, surgical, scientific and hospital supplies."
+}

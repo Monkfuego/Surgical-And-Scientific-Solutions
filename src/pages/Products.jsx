@@ -106,7 +106,12 @@ export default function Products() {
           <FilterSelect
             label="Category"
             value={activeCategory}
-            onChange={(v) => { setParam("category", v); setParam("sub", ""); }}
+            onChange={(v) => {
+              const next = new URLSearchParams(params);
+              if (!v || v === "all") next.delete("category"); else next.set("category", v);
+              next.delete("sub");
+              setParams(next, { replace: true });
+            }}
             options={[{ value: "all", label: "All Categories" }, ...CATEGORIES.map((c) => ({ value: c.slug, label: c.short }))]}
           />
 
@@ -127,7 +132,7 @@ export default function Products() {
               { value: "all", label: "All Availability" },
               { value: "In Stock", label: "In Stock" },
               { value: "Made to Order", label: "Made to Order" },
-              { value: "Limited Stock", label: "Limited Stock" },
+              { value: "Limited", label: "Limited Stock" },
             ]}
           />
 
