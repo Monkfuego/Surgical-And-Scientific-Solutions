@@ -1,0 +1,131 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 48 80% 98%;
+    --foreground: 0 0% 20%;
+    --card: 0 0% 100%;
+    --card-foreground: 0 0% 20%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 0 0% 20%;
+    --primary: 0 59% 41%;
+    --primary-foreground: 48 80% 98%;
+    --secondary: 39 47% 94%;
+    --secondary-foreground: 0 0% 20%;
+    --muted: 39 47% 94%;
+    --muted-foreground: 0 0% 45%;
+    --accent: 30 53% 64%;
+    --accent-foreground: 0 0% 20%;
+    --destructive: 0 84% 60%;
+    --destructive-foreground: 48 80% 98%;
+    --border: 39 30% 88%;
+    --input: 39 30% 88%;
+    --ring: 0 59% 41%;
+    --chart-1: 0 59% 41%;
+    --chart-2: 30 53% 64%;
+    --chart-3: 39 47% 94%;
+    --chart-4: 0 0% 20%;
+    --chart-5: 0 0% 45%;
+    --radius: 0.5rem;
+    --font-heading: "Merriweather", ui-serif, Georgia, serif;
+    --font-body: "Source Sans 3", ui-sans-serif, system-ui, sans-serif;
+    --font-display: "Merriweather", ui-serif, Georgia, serif;
+    --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    --sidebar-background: 39 47% 94%;
+    --sidebar-foreground: 0 0% 20%;
+    --sidebar-primary: 0 59% 41%;
+    --sidebar-primary-foreground: 48 80% 98%;
+    --sidebar-accent: 30 53% 64%;
+    --sidebar-accent-foreground: 0 0% 20%;
+    --sidebar-border: 39 30% 88%;
+    --sidebar-ring: 0 59% 41%;
+  }
+
+  .dark {
+    --background: 0 20% 10%;
+    --foreground: 48 30% 95%;
+    --card: 0 20% 13%;
+    --card-foreground: 48 30% 95%;
+    --popover: 0 20% 13%;
+    --popover-foreground: 48 30% 95%;
+    --primary: 0 59% 55%;
+    --primary-foreground: 48 80% 98%;
+    --secondary: 0 20% 18%;
+    --secondary-foreground: 48 30% 95%;
+    --muted: 0 20% 18%;
+    --muted-foreground: 48 10% 65%;
+    --accent: 30 53% 64%;
+    --accent-foreground: 0 0% 20%;
+    --destructive: 0 62% 40%;
+    --destructive-foreground: 48 80% 98%;
+    --border: 0 15% 22%;
+    --input: 0 15% 22%;
+    --ring: 0 59% 55%;
+    --chart-1: 0 59% 55%;
+    --chart-2: 30 53% 64%;
+    --chart-3: 39 47% 94%;
+    --chart-4: 48 30% 95%;
+    --chart-5: 48 10% 65%;
+    --sidebar-background: 0 20% 13%;
+    --sidebar-foreground: 48 30% 95%;
+    --sidebar-primary: 0 59% 55%;
+    --sidebar-primary-foreground: 48 80% 98%;
+    --sidebar-accent: 30 53% 64%;
+    --sidebar-accent-foreground: 0 0% 20%;
+    --sidebar-border: 0 15% 22%;
+    --sidebar-ring: 0 59% 55%;
+  }
+}
+
+
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+
+  body {
+    @apply bg-background text-foreground font-body antialiased;
+  }
+
+  ::selection {
+    background-color: hsl(var(--accent) / 0.25);
+  }
+}
+
+@layer utilities {
+  .text-balance {
+    text-wrap: balance;
+  }
+  .label-caps {
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    font-size: 0.6875rem;
+    font-weight: 600;
+  }
+  .gold-rule {
+    background: linear-gradient(90deg, transparent, hsl(var(--accent)), transparent);
+  }
+}
+
+@keyframes line-sweep {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+@keyframes fade-up {
+  from { opacity: 0; transform: translateY(16px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.animate-fade-up {
+  animation: fade-up 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.animate-line-sweep {
+  transform-origin: left;
+  animation: line-sweep 0.8s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+html {
+  scroll-behavior: smooth;
+}
