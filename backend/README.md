@@ -79,15 +79,19 @@ See `.env.example` for all available configuration options.
 
 ## Development Notes
 
-- Uses SQLite by default (sqlite:///app.db)
+- Uses PostgreSQL when `DATABASE_URL` is configured; SQLite is only a local fallback.
 - JWT authentication with Flask-JWT-Extended
 - CORS enabled for frontend communication
 - Password hashing with werkzeug.security
 
-## Next Steps
+## Production start command
 
-1. Set up database seed data (categories and products)
-2. Implement email notifications for enquiries and password resets
-3. Add admin panel routes
-4. Set up production database (PostgreSQL recommended)
-5. Deploy to production server
+```bash
+gunicorn --chdir backend app:app
+```
+
+Set `FLASK_ENV=production`, `DATABASE_URL`, `JWT_SECRET_KEY`, `CORS_ORIGINS`,
+`FRONTEND_URL`, mail settings, and `CLOUDINARY_URL` in the hosting provider.
+
+Uploaded product images are stored in Cloudinary under `sss/products`; do not
+rely on the local `backend/uploads` directory in production.

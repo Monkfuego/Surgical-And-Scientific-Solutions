@@ -1,5 +1,6 @@
 import * as React from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { MEDIA_BASE_URL, publicProductsAPI } from "@/admin/api";
 
 const STORAGE_KEY = "sss_products";
 
@@ -214,6 +215,22 @@ const ensureLocalProducts = () => {
   }
 };
 
+const normalizePublicProduct = (product) => {
+  const firstImage = product.image || product.images?.[0]?.image_url || product.images?.[0]?.url || "";
+  const image = firstImage && firstImage.startsWith("/")
+    ? `${MEDIA_BASE_URL}${firstImage}`
+    : firstImage;
+  return {
+    ...product,
+    category: product.category || product.category_slug,
+    image,
+    images: (product.images || []).map((item) => ({
+      ...item,
+      image_url: item.image_url?.startsWith("/") ? `${MEDIA_BASE_URL}${item.image_url}` : item.image_url,
+    })),
+  };
+};
+
 export function useProducts() {
   const queryClient = useQueryClient();
   React.useEffect(() => {
@@ -224,7 +241,15 @@ export function useProducts() {
 
   return useQuery({
     queryKey: ["products"],
-    queryFn: async () => ensureLocalProducts(),
+    queryFn: async () => {
+      try {
+        const response = await publicProductsAPI.getAll({ limit: 100 });
+        const products = Array.isArray(response?.data) ? response.data.map(normalizePublicProduct) : [];
+        return products.length ? products : ensureLocalProducts();
+      } catch {
+        return ensureLocalProducts();
+      }
+    },
     staleTime: 1000 * 60 * 5,
   });
 }

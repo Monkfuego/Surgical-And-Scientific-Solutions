@@ -1,8 +1,8 @@
 import { createContext, useContext, useCallback, useMemo, useState, useEffect } from "react";
+import { authAPI } from "@/admin/api";
 
 const AuthContext = createContext(null);
 const SESSION_KEY = "sss_session";
-const USERS_KEY = "sss_users";
 
 export const setSessionUser = (user) => {
   if (typeof window === "undefined") return null;
@@ -14,38 +14,14 @@ export const setSessionUser = (user) => {
   };
 
   localStorage.setItem(SESSION_KEY, JSON.stringify(safe));
+  if (user?.token) localStorage.setItem("authToken", user.token);
   return safe;
-};
-
-const ensureSeedUsers = () => {
-  if (typeof window === "undefined") return [];
-
-  const raw = localStorage.getItem(USERS_KEY);
-  const users = raw ? JSON.parse(raw) : [];
-  const adminEmail = "admin@sss.in";
-  const hasAdmin = users.some((user) => String(user.email).toLowerCase() === adminEmail);
-
-  if (!hasAdmin) {
-    const seeded = [
-      ...users,
-      {
-        id: "admin-1",
-        name: "Admin User",
-        email: adminEmail,
-        password: "admin123",
-        role: "admin",
-      },
-    ];
-    localStorage.setItem(USERS_KEY, JSON.stringify(seeded));
-    return seeded;
-  }
-
-  return users;
 };
 
 const getSessionUser = () => {
   if (typeof window === "undefined") return null;
 
+  if (!localStorage.getItem("authToken")) return null;
   const raw = localStorage.getItem(SESSION_KEY);
   if (!raw) return null;
 
@@ -53,9 +29,7 @@ const getSessionUser = () => {
     const session = JSON.parse(raw);
     if (!session?.email) return null;
 
-    const users = ensureSeedUsers();
-    const stored = users.find((user) => String(user.email).toLowerCase() === String(session.email).toLowerCase());
-    return stored ? { ...stored, ...session, role: session.role || stored.role || "customer" } : { ...session, role: session.role || "customer" };
+    return session;
   } catch {
     return null;
   }
@@ -97,8 +71,27 @@ export function AuthProvider({ children }) {
   }, []);
 
   useEffect(() => {
-    ensureSeedUsers();
-    checkUserAuth();
+    const token = localStorage.getItem("authToken");
+    if (!token) {
+      checkUserAuth();
+      return;
+    }
+    authAPI.me()
+      .then((response) => {
+        const account = response?.data;
+        if (!account) throw new Error("Invalid session");
+        setSessionUser({ ...account, token });
+        setUser({ ...account, token });
+        setAuthChecked(true);
+        setIsLoadingAuth(false);
+      })
+      .catch(() => {
+        localStorage.removeItem(SESSION_KEY);
+        localStorage.removeItem("authToken");
+        setUser(null);
+        setAuthChecked(true);
+        setIsLoadingAuth(false);
+      });
   }, [checkUserAuth]);
 
   const navigateToLogin = useCallback(() => {
@@ -109,6 +102,7 @@ export function AuthProvider({ children }) {
 
   const logout = useCallback(() => {
     localStorage.removeItem(SESSION_KEY);
+    localStorage.removeItem("authToken");
     setUser(null);
     setAuthChecked(true);
     setIsLoadingAuth(false);
@@ -151,4 +145,3 @@ export const appParams = {
   functionsVersion: "",
   appBaseUrl: "",
 };
-

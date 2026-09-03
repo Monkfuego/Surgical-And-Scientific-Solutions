@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { productsAPI, suppliersAPI, categoriesAPI } from './api';
+import { MEDIA_BASE_URL, productsAPI, suppliersAPI, categoriesAPI } from './api';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { Trash2, Edit2, Plus, X, Upload } from 'lucide-react';
@@ -7,6 +7,51 @@ import { toast } from 'react-hot-toast';
 
 const AVAILABILITY_OPTIONS = ['In Stock', 'Out of Stock', 'Limited'];
 const PRICING_TYPES = ['fixed', 'tiered'];
+const MAX_PRODUCT_IMAGES = 6;
+const PRODUCT_IMAGE_WIDTH = 1200;
+const PRODUCT_IMAGE_HEIGHT = 900;
+const IMAGE_RATIOS = [
+  { id: 'product', label: 'Product', ratio: '4:3', width: PRODUCT_IMAGE_WIDTH, height: PRODUCT_IMAGE_HEIGHT },
+  { id: 'hero', label: 'Hero', ratio: '8:3', width: 1800, height: 675 },
+  { id: 'supply', label: 'Supply range', ratio: '4:3', width: 1200, height: 900 },
+];
+
+const cropProductImage = (file) => new Promise((resolve, reject) => {
+  const reader = new FileReader();
+  reader.onerror = () => reject(new Error('Could not read image'));
+  reader.onload = () => {
+    const source = new Image();
+    source.onerror = () => reject(new Error('Could not load image'));
+    source.onload = () => {
+      const canvas = document.createElement('canvas');
+      canvas.width = PRODUCT_IMAGE_WIDTH;
+      canvas.height = PRODUCT_IMAGE_HEIGHT;
+      const context = canvas.getContext('2d');
+      if (!context) {
+        reject(new Error('Image processing is not supported in this browser'));
+        return;
+      }
+
+      const sourceRatio = source.width / source.height;
+      const targetRatio = PRODUCT_IMAGE_WIDTH / PRODUCT_IMAGE_HEIGHT;
+      const cropWidth = sourceRatio > targetRatio ? source.height * targetRatio : source.width;
+      const cropHeight = sourceRatio > targetRatio ? source.height : source.width / targetRatio;
+      const cropX = (source.width - cropWidth) / 2;
+      const cropY = (source.height - cropHeight) / 2;
+
+      context.drawImage(source, cropX, cropY, cropWidth, cropHeight, 0, 0, canvas.width, canvas.height);
+      canvas.toBlob((blob) => {
+        if (!blob) {
+          reject(new Error('Could not process image'));
+          return;
+        }
+        resolve(new File([blob], file.name.replace(/\.[^.]+$/, '.jpg'), { type: 'image/jpeg' }));
+      }, 'image/jpeg', 0.88);
+    };
+    source.src = String(reader.result);
+  };
+  reader.readAsDataURL(file);
+});
 
 export function ProductsManagement() {
   const [products, setProducts] = useState([]);
@@ -46,6 +91,9 @@ export function ProductsManagement() {
   const [newAttribute, setNewAttribute] = useState({ name: '', value: '' });
   const [newTier, setNewTier] = useState({ min_qty: '', max_qty: '', price: '' });
   const [uploadingImages, setUploadingImages] = useState(false);
+  const [selectedImages, setSelectedImages] = useState([]);
+  const [imagePreviews, setImagePreviews] = useState([]);
+  const [existingImages, setExistingImages] = useState([]);
 
   const fetchData = async () => {
     try {
@@ -109,21 +157,35 @@ export function ProductsManagement() {
     try {
       const submitData = {
         ...formData,
+        slug: formData.slug.trim() || formData.name.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''),
         base_price: formData.base_price ? parseFloat(formData.base_price) : null,
+        moq_quantity: Number.isFinite(Number(formData.moq_quantity)) ? Number(formData.moq_quantity) : 1,
+        stock_quantity: Number.isFinite(Number(formData.stock_quantity)) ? Number(formData.stock_quantity) : 0,
       };
 
+      let savedProduct;
       if (editingId) {
-        await productsAPI.update(editingId, submitData);
+        const response = await productsAPI.update(editingId, submitData);
+        savedProduct = response?.data;
         toast.success('Product updated successfully');
       } else {
-        await productsAPI.create(submitData);
+        const response = await productsAPI.create(submitData);
+        savedProduct = response?.data;
         toast.success('Product created successfully');
+      }
+      const productId = editingId || savedProduct?.id;
+      if (selectedImages.length && productId) {
+        setUploadingImages(true);
+        await productsAPI.uploadImages(productId, selectedImages);
+        setUploadingImages(false);
       }
       setShowForm(false);
       setEditingId(null);
       resetForm();
+      clearSelectedImages();
       fetchData();
     } catch (error) {
+      setUploadingImages(false);
       toast.error(error.message || 'Failed to save product');
     }
   };
@@ -132,7 +194,7 @@ export function ProductsManagement() {
     setFormData({
       name: product.name,
       slug: product.slug,
-      category_id: product.id,
+      category_id: product.category_id || categories.find((category) => category.slug === product.category)?.id || '',
       supplier_id: product.supplier?.id || '',
       subcategory: product.subcategory || '',
       supplier_sku: product.supplier_sku || '',
@@ -141,8 +203,8 @@ export function ProductsManagement() {
       pricing_type: product.pricing_type || 'fixed',
       base_price: product.base_price || '',
       moq_enabled: product.moq_enabled || false,
-      moq_quantity: product.moq_quantity || 1,
-      stock_quantity: product.stock_quantity || 0,
+      moq_quantity: Number.isFinite(Number(product.moq_quantity)) ? Number(product.moq_quantity) : 1,
+      stock_quantity: Number.isFinite(Number(product.stock_quantity)) ? Number(product.stock_quantity) : 0,
       availability: product.availability || 'In Stock',
       featured: product.featured || false,
       active: product.active !== false,
@@ -150,6 +212,8 @@ export function ProductsManagement() {
       pricing_tiers: product.pricing_tiers || [],
     });
     setEditingId(product.id);
+    setExistingImages(product.images || []);
+    clearSelectedImages();
     setShowForm(true);
   };
 
@@ -176,6 +240,49 @@ export function ProductsManagement() {
     } finally {
       setUploadingImages(false);
     }
+  };
+
+  const clearSelectedImages = () => {
+    imagePreviews.forEach((preview) => URL.revokeObjectURL(preview));
+    setSelectedImages([]);
+    setImagePreviews([]);
+    setExistingImages([]);
+  };
+
+  const handleDeleteExistingImage = async (imageId) => {
+    if (!editingId) return;
+    try {
+      await productsAPI.deleteImage(editingId, imageId);
+      setExistingImages((current) => current.filter((image) => image.id !== imageId));
+      toast.success('Image removed');
+    } catch (error) {
+      toast.error(error.message || 'Failed to remove image');
+    }
+  };
+
+  const handleImageSelection = async (event) => {
+    const files = Array.from(event.target.files || []);
+    event.target.value = '';
+    if (!files.length) return;
+
+    const availableSlots = MAX_PRODUCT_IMAGES - selectedImages.length;
+    if (files.length > availableSlots) {
+      toast.error(`You can add up to ${MAX_PRODUCT_IMAGES} images per product`);
+    }
+
+    try {
+      const croppedImages = await Promise.all(files.slice(0, availableSlots).map(cropProductImage));
+      setSelectedImages((current) => [...current, ...croppedImages]);
+      setImagePreviews((current) => [...current, ...croppedImages.map((file) => URL.createObjectURL(file))]);
+    } catch (error) {
+      toast.error(error.message || 'Could not process the selected image');
+    }
+  };
+
+  const removeSelectedImage = (index) => {
+    URL.revokeObjectURL(imagePreviews[index]);
+    setSelectedImages((current) => current.filter((_, itemIndex) => itemIndex !== index));
+    setImagePreviews((current) => current.filter((_, itemIndex) => itemIndex !== index));
   };
 
   const resetForm = () => {
@@ -222,6 +329,7 @@ export function ProductsManagement() {
             onClick={() => {
               setShowForm(true);
               setEditingId(null);
+              clearSelectedImages();
               resetForm();
             }}
             className="w-full bg-primary text-primary-foreground hover:bg-primary/90 sm:ml-4 sm:w-auto"
@@ -244,7 +352,7 @@ export function ProductsManagement() {
           >
             <option value="">All Categories</option>
             {categories.map((cat) => (
-              <option key={cat.id} value={cat.slug}>
+              <option key={cat.id || cat.slug} value={cat.slug}>
                 {cat.name}
               </option>
             ))}
@@ -262,7 +370,7 @@ export function ProductsManagement() {
           >
             <option value="">All Suppliers</option>
             {suppliers.map((sup) => (
-              <option key={sup.id} value={sup.id}>
+              <option key={sup.id || sup.email || sup.name} value={sup.id}>
                 {sup.name}
               </option>
             ))}
@@ -298,6 +406,7 @@ export function ProductsManagement() {
           onCancel={() => {
             setShowForm(false);
             setEditingId(null);
+            clearSelectedImages();
             resetForm();
           }}
           suppliers={suppliers}
@@ -311,6 +420,12 @@ export function ProductsManagement() {
           onAddTier={handleAddTier}
           onRemoveTier={handleRemoveTier}
           editingId={editingId}
+          imagePreviews={imagePreviews}
+          onImageSelection={handleImageSelection}
+          onRemoveSelectedImage={removeSelectedImage}
+          uploadingImages={uploadingImages}
+          existingImages={existingImages}
+          onDeleteExistingImage={handleDeleteExistingImage}
         />
       )}
 
@@ -414,6 +529,12 @@ function ProductForm({
   onAddTier,
   onRemoveTier,
   editingId,
+  imagePreviews,
+  onImageSelection,
+  onRemoveSelectedImage,
+  uploadingImages,
+  existingImages,
+  onDeleteExistingImage,
 }) {
   return (
     <div className="rounded-xl border border-border bg-card p-4 shadow-sm max-h-[80vh] overflow-y-auto sm:p-6">
@@ -433,10 +554,9 @@ function ProductForm({
               required
             />
             <Input
-              label="Slug*"
+              label="Slug (optional)"
               value={formData.slug}
               onChange={(e) => setFormData({ ...formData, slug: e.target.value })}
-              required
             />
             <FieldLabel htmlFor="product-category" label="Category">
             <select id="product-category"
@@ -447,7 +567,7 @@ function ProductForm({
             >
               <option value="">Select Category*</option>
               {categories.map((cat) => (
-                <option key={cat.id} value={cat.id}>
+                <option key={cat.id || cat.slug} value={cat.id}>
                   {cat.name}
                 </option>
               ))}
@@ -466,7 +586,7 @@ function ProductForm({
             >
               <option value="">Select Supplier/Brand</option>
               {suppliers.map((sup) => (
-                <option key={sup.id} value={sup.id}>
+                <option key={sup.id || sup.email || sup.name} value={sup.id}>
                   {sup.name} ({sup.company})
                 </option>
               ))}
@@ -547,8 +667,8 @@ function ProductForm({
                 label="MOQ Quantity"
                 type="number"
                 min="1"
-                value={formData.moq_quantity}
-                onChange={(e) => setFormData({ ...formData, moq_quantity: parseInt(e.target.value) })}
+                value={Number.isFinite(formData.moq_quantity) ? formData.moq_quantity : ''}
+                onChange={(e) => setFormData({ ...formData, moq_quantity: e.target.value === '' ? '' : Math.max(1, Number(e.target.value)) })}
                 className="mt-2"
               />
             )}
@@ -611,8 +731,8 @@ function ProductForm({
             <Input
               label="Stock Quantity"
               type="number"
-              value={formData.stock_quantity}
-              onChange={(e) => setFormData({ ...formData, stock_quantity: parseInt(e.target.value) })}
+              value={Number.isFinite(formData.stock_quantity) ? formData.stock_quantity : ''}
+              onChange={(e) => setFormData({ ...formData, stock_quantity: e.target.value === '' ? '' : Math.max(0, Number(e.target.value)) })}
             />
             <FieldLabel htmlFor="product-availability" label="Availability">
             <select id="product-availability"
@@ -628,6 +748,79 @@ function ProductForm({
             </select>
             </FieldLabel>
           </div>
+        </div>
+
+        {/* Product Images */}
+        <div>
+          <h4 className="font-semibold text-gray-900 mb-2">Product Images</h4>
+          <p className="mb-3 text-sm text-muted-foreground">
+            Add up to {MAX_PRODUCT_IMAGES} images. Product cards and detail galleries use a 4:3 ratio (1200 × 900px).
+          </p>
+          <div className="mb-3 flex flex-wrap gap-2">
+            {IMAGE_RATIOS.map((item) => (
+              <span key={item.id} className="border border-border bg-muted/40 px-2 py-1 text-xs text-muted-foreground">
+                {item.label}: {item.ratio} ({item.width} × {item.height})
+              </span>
+            ))}
+          </div>
+          {existingImages.length > 0 && (
+            <div className="mb-4">
+              <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Saved images</p>
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+                {existingImages.map((image, index) => {
+                  const imageUrl = image.image_url?.startsWith('/') ? `${MEDIA_BASE_URL}${image.image_url}` : image.image_url;
+                  return (
+                    <div key={image.id} className="group relative aspect-[4/3] overflow-hidden border border-border bg-muted">
+                      <img src={imageUrl} alt={image.alt_text || `Saved product image ${index + 1}`} className="h-full w-full object-cover" />
+                      <button
+                        type="button"
+                        onClick={() => onDeleteExistingImage(image.id)}
+                        className="absolute right-1 top-1 bg-background/90 p-1 text-primary opacity-0 transition-opacity group-hover:opacity-100"
+                        aria-label={`Remove saved image ${index + 1}`}
+                      >
+                        <X size={14} />
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+          <label htmlFor="product-images" className="flex cursor-pointer items-center justify-center gap-2 border border-dashed border-primary/40 bg-primary/5 px-4 py-6 text-sm font-medium text-primary hover:bg-primary/10">
+            <Upload size={18} />
+            {uploadingImages ? 'Uploading images...' : 'Choose product images'}
+            <input
+              id="product-images"
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              multiple
+              onChange={onImageSelection}
+              disabled={uploadingImages || imagePreviews.length >= MAX_PRODUCT_IMAGES}
+              className="sr-only"
+            />
+          </label>
+          {imagePreviews.length > 0 && (
+            <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+              {imagePreviews.map((preview, index) => (
+                <div key={preview} className="group relative aspect-[4/3] overflow-hidden border border-border bg-muted">
+                  <img src={preview} alt={`Product preview ${index + 1}`} className="h-full w-full object-cover" />
+                  <button
+                    type="button"
+                    onClick={() => onRemoveSelectedImage(index)}
+                    className="absolute right-1 top-1 bg-background/90 p-1 text-primary opacity-0 transition-opacity group-hover:opacity-100"
+                    aria-label={`Remove image ${index + 1}`}
+                  >
+                    <X size={14} />
+                  </button>
+                  {index === 0 && (
+                    <span className="absolute bottom-0 left-0 bg-background/90 px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-primary">
+                      Primary
+                    </span>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
         </div>
 
         {/* Attributes (Custom Fields) */}

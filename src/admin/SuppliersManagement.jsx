@@ -43,13 +43,25 @@ export function SuppliersManagement() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     try {
+      let savedSupplier;
       if (editingId) {
-        await suppliersAPI.update(editingId, formData);
+        const response = await suppliersAPI.update(editingId, formData);
+        savedSupplier = response?.data;
         toast.success('Supplier updated successfully');
       } else {
-        await suppliersAPI.create(formData);
+        const response = await suppliersAPI.create(formData);
+        savedSupplier = response?.data;
         toast.success('Supplier created successfully');
       }
+      if (!savedSupplier) {
+        throw new Error('The supplier could not be saved');
+      }
+      setSuppliers((current) => {
+        if (editingId) {
+          return current.map((supplier) => supplier.id === editingId ? savedSupplier : supplier);
+        }
+        return page === 1 ? [savedSupplier, ...current] : current;
+      });
       setShowForm(false);
       setEditingId(null);
       setFormData({
@@ -61,7 +73,7 @@ export function SuppliersManagement() {
         tax_id: '',
         payment_terms: '',
       });
-      fetchSuppliers();
+      await fetchSuppliers();
     } catch (error) {
       toast.error(error.message || 'Failed to save supplier');
     }

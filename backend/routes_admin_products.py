@@ -3,8 +3,21 @@ Admin Products API routes - Enhanced with tiered pricing, custom attributes, ima
 """
 import os
 import uuid
+from urllib.parse import unquote, urlparse
 from flask import Blueprint, request
 from werkzeug.utils import secure_filename
+import cloudinary
+import cloudinary.uploader
+
+cloudinary_url = os.getenv('CLOUDINARY_URL')
+if cloudinary_url:
+    parsed_cloudinary_url = urlparse(cloudinary_url)
+    cloudinary.config(
+        cloud_name=parsed_cloudinary_url.hostname,
+        api_key=parsed_cloudinary_url.username,
+        api_secret=unquote(parsed_cloudinary_url.password or ''),
+        secure=True,
+    )
 from models import Product, ProductImage, PricingTier, Category, Supplier, db
 from utils import success_response, error_response, admin_required, paginate
 
@@ -29,17 +42,19 @@ def save_upload_file(file):
     if not allowed_file(file.filename):
         return None
     
-    if file.content_length > MAX_FILE_SIZE:
+    file.stream.seek(0, os.SEEK_END)
+    file_size = file.stream.tell()
+    file.stream.seek(0)
+    if file_size > MAX_FILE_SIZE:
         return None
     
-    # Generate unique filename
-    ext = file.filename.rsplit('.', 1)[1].lower()
-    filename = f"{uuid.uuid4()}.{ext}"
-    filepath = os.path.join(UPLOAD_FOLDER, filename)
-    file.save(filepath)
-    
-    # Return relative URL path
-    return f"/uploads/{filename}"
+    result = cloudinary.uploader.upload(
+        file.stream,
+        folder='sss/products',
+        resource_type='image',
+        transformation=[{'width': 1200, 'height': 900, 'crop': 'fill', 'gravity': 'auto'}],
+    )
+    return result['secure_url']
 
 @admin_products_bp.route('', methods=['GET'])
 @admin_required
@@ -234,15 +249,6 @@ def delete_product(product_id):
         if not product:
             return error_response('Product not found', 404)
         
-        # Delete associated images from disk
-        for image in product.images:
-            try:
-                image_path = os.path.join(UPLOAD_FOLDER, os.path.basename(image.image_url))
-                if os.path.exists(image_path):
-                    os.remove(image_path)
-            except:
-                pass
-        
         db.session.delete(product)
         db.session.commit()
         
@@ -260,28 +266,34 @@ def upload_product_images(product_id):
         if not product:
             return error_response('Product not found', 404)
         
-        files = request.files.getlist('images')
+        files = [file for file in request.files.getlist('images') if file and file.filename]
         if not files:
             return error_response('No images provided', 400)
+
+        existing_count = ProductImage.query.filter_by(product_id=product_id).count()
+        if existing_count + len(files) > 6:
+            return error_response('A product can have a maximum of 6 images', 400)
         
         uploaded_images = []
+        next_order = db.session.query(db.func.max(ProductImage.order)).filter_by(product_id=product_id).scalar() or 0
         
         for file in files:
             image_url = save_upload_file(file)
             if not image_url:
-                continue
-            
-            # Get next order number
-            max_order = db.session.query(db.func.max(ProductImage.order)).filter_by(product_id=product_id).scalar() or 0
+                return error_response(
+                    f'Invalid image "{secure_filename(file.filename)}". Use JPG, PNG, or WebP under 5MB.',
+                    400
+                )
             
             product_image = ProductImage(
                 product_id=product_id,
                 image_url=image_url,
-                order=max_order + 1,
+                order=next_order + 1,
                 alt_text=request.form.get('alt_text', '')
             )
             db.session.add(product_image)
             uploaded_images.append(product_image)
+            next_order += 1
         
         db.session.commit()
         
@@ -306,14 +318,6 @@ def delete_product_image(product_id, image_id):
         image = ProductImage.query.filter_by(id=image_id, product_id=product_id).first()
         if not image:
             return error_response('Image not found', 404)
-        
-        # Delete file from disk
-        try:
-            image_path = os.path.join(UPLOAD_FOLDER, os.path.basename(image.image_url))
-            if os.path.exists(image_path):
-                os.remove(image_path)
-        except:
-            pass
         
         db.session.delete(image)
         db.session.commit()

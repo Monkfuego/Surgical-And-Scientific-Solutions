@@ -3,7 +3,7 @@ Products API routes
 """
 from flask import Blueprint, request
 from models import Product, Category, db
-from utils import success_response, error_response, paginate
+from utils import success_response, error_response, paginate, admin_required
 
 products_bp = Blueprint('products', __name__, url_prefix='/products')
 
@@ -18,7 +18,7 @@ def get_products():
         page = request.args.get('page', 1, type=int)
         limit = request.args.get('limit', 20, type=int)
         
-        query = Product.query
+        query = Product.query.filter_by(active=True)
         
         if category:
             cat = Category.query.filter_by(slug=category).first()
@@ -54,6 +54,7 @@ def get_product_by_slug(slug):
         return error_response(str(e), 500)
 
 @products_bp.route('', methods=['POST'])
+@admin_required
 def create_product():
     """Create a new product (admin only)"""
     try:
@@ -75,12 +76,15 @@ def create_product():
             subcategory=data.get('subcategory'),
             short_description=data.get('short_description'),
             full_description=data.get('full_description'),
-            pack_size=data.get('pack_size'),
-            unit=data.get('unit'),
             availability=data.get('availability', 'In Stock'),
             featured=data.get('featured', False),
-            image=data.get('image'),
-            specifications=data.get('specifications', [])
+            pricing_type=data.get('pricing_type', 'fixed'),
+            base_price=data.get('base_price'),
+            supplier_id=data.get('supplier_id'),
+            stock_quantity=data.get('stock_quantity', 0),
+            moq_enabled=data.get('moq_enabled', False),
+            moq_quantity=data.get('moq_quantity', 1),
+            attributes=data.get('attributes', []),
         )
         
         db.session.add(product)

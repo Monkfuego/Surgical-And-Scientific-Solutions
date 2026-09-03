@@ -17,6 +17,8 @@ import Contact from '@/pages/Contact';
 import RequestQuote from '@/pages/RequestQuote';
 import Login from '@/pages/Login';
 import Register from '@/pages/Register';
+import ForgotPassword from '@/pages/ForgotPasssword';
+import ResetPassword from '@/pages/ResetPassword';
 import Cart from '@/pages/Cart';
 import { AdminLayout, Dashboard, SuppliersManagement, ProductsManagement, HeroManagement, CartsManagement, CategoriesManagement } from '@/admin';
 
@@ -60,6 +62,8 @@ const AuthenticatedApp = () => {
         <Route path="/" element={<Home />} />
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
+        <Route path="/forgot-password" element={<ForgotPassword />} />
+        <Route path="/reset-password" element={<ResetPassword />} />
         <Route path="/cart" element={<Cart />} />
         <Route path="/products" element={<Products />} />
         <Route path="/products/:slug" element={<ProductDetail />} />

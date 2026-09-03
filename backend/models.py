@@ -20,6 +20,7 @@ class User(db.Model):
     password_hash = db.Column(db.String(255))
     role = db.Column(db.String(20), default='customer')  # customer, admin
     is_active = db.Column(db.Boolean, default=True)
+    email_verified = db.Column(db.Boolean, default=False)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
     
@@ -37,8 +38,20 @@ class User(db.Model):
             'phone': self.phone,
             'organization': self.organization,
             'role': self.role,
+            'email_verified': self.email_verified,
             'created_at': self.created_at.isoformat()
         }
+
+class EmailVerification(db.Model):
+    """One-time email verification code for new accounts."""
+    __tablename__ = 'email_verifications'
+
+    id = db.Column(db.String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    user_id = db.Column(db.String(36), db.ForeignKey('users.id'), nullable=False, index=True)
+    code_hash = db.Column(db.String(128), nullable=False)
+    expires_at = db.Column(db.DateTime, nullable=False)
+    attempts = db.Column(db.Integer, default=0, nullable=False)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
 class Category(db.Model):
     """Product Category model"""

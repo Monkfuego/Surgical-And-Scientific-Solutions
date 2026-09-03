@@ -5,19 +5,24 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Mail, ArrowLeft, Loader2 } from "lucide-react";
 import AuthLayout from "@/components/AuthLayout";
+import { authAPI } from "@/admin/api";
 
 export default function ForgotPassword() {
   const [email, setEmail] = useState("");
   const [loading, setLoading] = useState(false);
   const [sent, setSent] = useState(false);
+  const [error, setError] = useState("");
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    setError("");
     setLoading(true);
     try {
-      await new Promise((resolve) => setTimeout(resolve, 300));
-    } catch {
-      // Always show success regardless
+      await authAPI.forgotPassword(email.trim());
+    } catch (error) {
+      setError(error.message || "We could not send the reset email right now");
+      setLoading(false);
+      return;
     } finally {
       setLoading(false);
       setSent(true);
@@ -41,6 +46,7 @@ export default function ForgotPassword() {
         </p>
       ) : (
         <form onSubmit={handleSubmit} className="space-y-4">
+          {error && <div className="rounded-lg bg-destructive/10 p-3 text-sm text-destructive">{error}</div>}
           <div className="space-y-2">
             <Label htmlFor="email">Email address</Label>
             <div className="relative">

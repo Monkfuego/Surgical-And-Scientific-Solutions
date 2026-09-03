@@ -3,13 +3,18 @@ Flask Backend Application
 Main entry point for the Surgical And Scientific Solutions API
 """
 import os
+import json
 from flask import Flask, jsonify, send_from_directory
 from flask_cors import CORS
 import importlib
 from dotenv import load_dotenv
+from sqlalchemy import inspect as sqlalchemy_inspect
+
+# Load environment variables before importing configuration classes that read them.
+load_dotenv()
 
 from config import config
-from models import db
+from models import db, User, Category
 from routes_auth import auth_bp
 from routes_products import products_bp
 from routes_categories import categories_bp
@@ -17,9 +22,6 @@ from routes_enquiries import enquiries_bp
 from routes_settings import settings_bp
 from routes_admin_suppliers import suppliers_bp
 from routes_admin_products import admin_products_bp
-
-# Load environment variables
-load_dotenv()
 
 def create_app(config_name=None):
     """Application factory"""
@@ -101,11 +103,83 @@ def create_app(config_name=None):
     # Create database tables
     with app.app_context():
         db.create_all()
-    
+        default_categories = [
+            ('patient-care', 'Patient Assessment & Care'),
+            ('tapes-bandages-gauzes', 'Tapes, Bandages & Gauzes'),
+            ('surgical-instruments', 'Surgical Instruments'),
+            ('physiotherapy', 'Physiotherapy & Rehabilitation'),
+            ('biomedical-waste-bags', 'Biomedical Waste Management'),
+            ('sterilization', 'Sterilization & Infection Control'),
+            ('chemicals', 'Chemicals & Laboratory Supplies'),
+            ('hospital-garments', 'Hospital Garments & Linen'),
+            ('hospital-essentials', 'Hospital Essentials & General Supplies'),
+        ]
+        legacy_category_slugs = {
+            'patient-assessment-care': 'patient-care',
+            'physiotherapy-rehabilitation': 'physiotherapy',
+            'biomedical-waste-management': 'biomedical-waste-bags',
+            'sterilization-infection-control': 'sterilization',
+            'chemicals-laboratory-supplies': 'chemicals',
+            'hospital-garments-linen': 'hospital-garments',
+            'hospital-essentials-general-supplies': 'hospital-essentials',
+        }
+        existing_categories = {category.slug: category for category in Category.query.all()}
+        for legacy_slug, current_slug in legacy_category_slugs.items():
+            legacy_category = existing_categories.get(legacy_slug)
+            if legacy_category and current_slug not in existing_categories:
+                legacy_category.slug = current_slug
+                existing_categories[current_slug] = legacy_category
+                del existing_categories[legacy_slug]
+
+        existing_category_slugs = set(existing_categories)
+        for slug, name in default_categories:
+            if slug not in existing_category_slugs:
+                db.session.add(Category(slug=slug, name=name))
+        db.session.commit()
+
+        user_columns = {column['name'] for column in sqlalchemy_inspect(db.engine).get_columns('users')}
+        if 'email_verified' not in user_columns:
+            db.session.execute(db.text('ALTER TABLE users ADD COLUMN email_verified BOOLEAN DEFAULT FALSE'))
+            db.session.commit()
+        configured_admins = os.getenv('ADMIN_USERS_JSON', '')
+        if configured_admins:
+            try:
+                admin_users = json.loads(configured_admins)
+            except json.JSONDecodeError as error:
+                raise RuntimeError('ADMIN_USERS_JSON must be valid JSON') from error
+        elif config_name == 'development':
+            admin_users = [{'name': 'Admin User', 'email': 'admin@sss.in', 'password': 'admin123'}]
+        else:
+            admin_users = []
+
+        for admin_data in admin_users:
+            admin_email = str(admin_data.get('email', '')).strip().lower()
+            admin_password = str(admin_data.get('password', ''))
+            if not admin_email or not admin_password:
+                raise RuntimeError('Each ADMIN_USERS_JSON entry needs email and password')
+            admin = User.query.filter_by(email=admin_email).first()
+            if not admin:
+                admin = User(name=admin_data.get('name') or admin_email.split('@')[0], email=admin_email)
+                db.session.add(admin)
+            admin.role = 'admin'
+            admin.is_active = True
+            admin.email_verified = True
+            if admin_data.get('reset_password', False) or not admin.password_hash:
+                admin.set_password(admin_password)
+
+        # Existing administrator records must remain usable after email verification
+        # was added, while ordinary users still need to verify their email.
+        User.query.filter_by(role='admin').update({
+            'is_active': True,
+            'email_verified': True,
+        }, synchronize_session=False)
+        db.session.commit()
+
     return app
 
+app = create_app()
+
 if __name__ == '__main__':
-    app = create_app()
     app.run(
         host='0.0.0.0',
         port=5000,

@@ -8,7 +8,10 @@ import { getCategories, normalizeCategory, saveCategories } from '../lib/categor
  * so the admin panel still works in a standalone frontend setup.
  */
 
-const API_BASE_URL = 'http://localhost:5000/api/v1';
+export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL
+  || (import.meta.env.PROD ? '/api/v1' : 'http://localhost:5000/api/v1');
+export const MEDIA_BASE_URL = import.meta.env.VITE_MEDIA_BASE_URL
+  || (import.meta.env.PROD ? '' : API_BASE_URL.replace(/\/api\/v1\/?$/, ''));
 const STORAGE_KEYS = {
   users: 'sss_users',
   session: 'sss_session',
@@ -176,7 +179,19 @@ const mockApiFetch = async (endpoint, options = {}) => {
 
     if (options.method === 'POST') {
       const body = JSON.parse(options.body || '{}');
-      const next = { id: `sup-${Date.now()}`, ...body };
+      const next = {
+        id: `sup-${Date.now()}`,
+        name: String(body.name || '').trim(),
+        company: String(body.company || '').trim(),
+        email: body.email || '',
+        phone: body.phone || '',
+        address: body.address || '',
+        tax_id: body.tax_id || '',
+        payment_terms: body.payment_terms || '',
+      };
+      if (!next.name || !next.company) {
+        throw new Error('Name and company are required');
+      }
       const updated = [...suppliers, next];
       writeStorage(STORAGE_KEYS.suppliers, updated);
       return { data: next };
@@ -188,7 +203,12 @@ const mockApiFetch = async (endpoint, options = {}) => {
     const currentSuppliers = readStorage(STORAGE_KEYS.suppliers, DEFAULT_SUPPLIERS);
     if (options.method === 'PUT') {
       const body = JSON.parse(options.body || '{}');
-      const updated = currentSuppliers.map((supplier) => supplier.id === id ? { ...supplier, ...body } : supplier);
+      const updated = currentSuppliers.map((supplier) => supplier.id === id ? {
+        ...supplier,
+        ...body,
+        name: String(body.name ?? supplier.name).trim(),
+        company: String(body.company ?? supplier.company).trim(),
+      } : supplier);
       writeStorage(STORAGE_KEYS.suppliers, updated);
       return { data: updated.find((supplier) => supplier.id === id) };
     }
@@ -285,6 +305,12 @@ async function apiFetch(endpoint, options = {}) {
 
     return await response.json();
   } catch (error) {
+    if (endpoint.split('?')[0].startsWith('/auth/')) {
+      throw error;
+    }
+    if (token && endpoint.split('?')[0].startsWith('/admin/')) {
+      throw error;
+    }
     try {
       return await mockApiFetch(endpoint, options);
     } catch (fallbackError) {
@@ -320,6 +346,37 @@ export const suppliersAPI = {
     apiFetch(`/admin/suppliers/${id}`, {
       method: 'DELETE',
     }),
+};
+
+export const authAPI = {
+  login: (email, password) =>
+    apiFetch('/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ email, password }),
+    }),
+  register: (data) =>
+    apiFetch('/auth/register', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+  verifyEmail: (email, code) =>
+    apiFetch('/auth/verify-email', {
+      method: 'POST',
+      body: JSON.stringify({ email, code }),
+    }),
+  resendVerification: (email) =>
+    apiFetch('/auth/resend-verification', {
+      method: 'POST',
+      body: JSON.stringify({ email }),
+    }),
+  google: (credential) =>
+    apiFetch('/auth/google', {
+      method: 'POST',
+      body: JSON.stringify({ credential }),
+    }),
+  me: () => apiFetch('/auth/me'),
+  forgotPassword: (email) => apiFetch('/auth/forgot-password', { method: 'POST', body: JSON.stringify({ email }) }),
+  resetPassword: (token, password) => apiFetch('/auth/reset-password', { method: 'POST', body: JSON.stringify({ token, password }) }),
 };
 
 export const productsAPI = {
@@ -378,7 +435,10 @@ export const productsAPI = {
         throw new Error(error.message || 'Upload failed');
       }
       return res.json();
-    }).catch(() => {
+    }).catch((error) => {
+      if (token) {
+        throw error;
+      }
       const currentProducts = readStorage(STORAGE_KEYS.products, DEFAULT_PRODUCTS);
       const updatedProducts = currentProducts.map((product) =>
         product.id === productId
@@ -398,6 +458,20 @@ export const productsAPI = {
     apiFetch(`/admin/products/${productId}/images/${imageId}`, {
       method: 'DELETE',
     }),
+};
+
+export const publicProductsAPI = {
+  getAll: (filters = {}) => {
+    const params = new URLSearchParams({
+      page: String(filters.page || 1),
+      limit: String(filters.limit || 100),
+      ...(filters.category && { category: filters.category }),
+      ...(filters.subcategory && { subcategory: filters.subcategory }),
+      ...(filters.q && { q: filters.q }),
+      ...(filters.featured && { featured: String(filters.featured) }),
+    });
+    return apiFetch(`/products?${params.toString()}`);
+  },
 };
 
 export const categoriesAPI = {

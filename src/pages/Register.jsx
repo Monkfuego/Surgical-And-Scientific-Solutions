@@ -11,37 +11,79 @@ import GoogleIcon from '@/components/GoogleIcon';
 import { toast } from '@/components/ui/use-toast';
 import { safeReturnTo } from '@/lib/authReturnTo';
 import { setSessionUser } from '@/lib/AuthContext';
-
-const USERS_KEY = 'sss_users';
-const SESSION_KEY = 'sss_session';
+import { authAPI } from '@/admin/api';
 
 export default function Register() {
   const [email, setEmail] = useState('');
+  const [name, setName] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [showOtp, setShowOtp] = useState(false);
   const [otpCode, setOtpCode] = useState('');
+  const googleButtonRef = React.useRef(null);
+  const googleConfigured = Boolean(import.meta.env.VITE_GOOGLE_CLIENT_ID);
+
+  const handleGoogleCredential = React.useCallback(async (response) => {
+    setError('');
+    setLoading(true);
+    try {
+      const result = await authAPI.google(response.credential);
+      if (!result?.data?.user || !result?.data?.token) throw new Error('Google sign-in failed');
+      setSessionUser({ ...result.data.user, token: result.data.token });
+      window.location.href = safeReturnTo();
+    } catch (err) {
+      setError(err.message || 'Google sign-in failed');
+    } finally {
+      setLoading(false);
+    }
+
+  }, []);
+
+  React.useEffect(() => {
+    const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID;
+    if (!clientId || !googleButtonRef.current) return undefined;
+    const render = () => {
+      if (!window.google?.accounts?.id || !googleButtonRef.current) return;
+      window.google.accounts.id.initialize({ client_id: clientId, callback: handleGoogleCredential });
+      window.google.accounts.id.renderButton(googleButtonRef.current, { theme: 'outline', size: 'large', width: 360 });
+    };
+    if (window.google?.accounts?.id) {
+      render();
+      return undefined;
+    }
+
+    const script = document.createElement('script');
+    script.src = 'https://accounts.google.com/gsi/client';
+    script.async = true;
+    script.onload = render;
+    document.head.appendChild(script);
+    return () => script.remove();
+  }, [handleGoogleCredential]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
+    if (!name.trim()) {
+      setError('Please enter your full name.');
+      return;
+    }
+    if (password.length < 8) {
+      setError('Choose a password with at least 8 characters.');
+      return;
+    }
     if (password !== confirmPassword) {
-      setError('Passwords do not match');
+      setError('The passwords do not match. Please check them and try again.');
       return;
     }
     setLoading(true);
     try {
-      const existing = JSON.parse(localStorage.getItem(USERS_KEY) || '[]');
-      if (existing.some((user) => user.email.toLowerCase() === email.toLowerCase())) {
-        throw new Error('An account with this email already exists');
-      }
-      const users = [...existing, { email, password, name: email.split('@')[0], role: 'customer' }];
-      localStorage.setItem(USERS_KEY, JSON.stringify(users));
+      const response = await authAPI.register({ name: name.trim(), email: email.trim(), password });
+      if (!response?.data?.email) throw new Error('Registration failed');
       setShowOtp(true);
     } catch (err) {
-      setError(err.message || 'Registration failed');
+      setError(getFriendlyAuthError(err, 'We could not create your account. Please try again.'));
     } finally {
       setLoading(false);
     }
@@ -54,10 +96,12 @@ export default function Register() {
       if (otpCode.trim().length < 6) {
         throw new Error('Invalid verification code');
       }
-      setSessionUser({ email, name: email.split('@')[0], role: 'customer' });
+      const response = await authAPI.verifyEmail(email.trim(), otpCode.trim());
+      if (!response?.data?.user || !response?.data?.token) throw new Error('Email verification failed');
+      setSessionUser({ ...response.data.user, token: response.data.token });
       window.location.href = safeReturnTo();
     } catch (err) {
-      setError(err.message || 'Invalid verification code');
+      setError(getFriendlyAuthError(err, 'That code could not be verified. Please check it and try again.'));
     } finally {
       setLoading(false);
     }
@@ -65,12 +109,15 @@ export default function Register() {
 
   const handleResend = async () => {
     setError('');
-    toast({ title: 'Code sent', description: 'Check your email for the new code.' });
-  };
-
-  const handleGoogle = () => {
-    setSessionUser({ email: `${email || 'guest'}@gmail.com`, name: 'Google User', role: 'customer' });
-    window.location.href = safeReturnTo();
+    setLoading(true);
+    try {
+      const response = await authAPI.resendVerification(email.trim());
+      toast({ title: 'New code sent', description: response?.message || 'Check your inbox for a new verification code.' });
+    } catch (err) {
+      setError(getFriendlyAuthError(err, 'We could not resend the code. Please try again shortly.'));
+    } finally {
+      setLoading(false);
+    }
   };
 
   if (showOtp) {
@@ -97,6 +144,16 @@ export default function Register() {
     );
   }
 
+  function getFriendlyAuthError(error, fallback) {
+    const message = String(error?.message || '');
+    if (/already registered|already exists/i.test(message)) return 'An account with this email already exists. Try logging in instead.';
+    if (/verification email|send.*email|email service/i.test(message)) return 'We could not send the verification email. Check the email address and try again shortly.';
+    if (/invalid email/i.test(message)) return 'Please enter a valid email address.';
+    if (/network|failed to fetch|fetch/i.test(message)) return 'We could not reach the server. Please check your connection and try again.';
+    if (/invalid or expired/i.test(message)) return 'That code is invalid or expired. Request a new code and try again.';
+    return fallback;
+  }
+
   return (
     <AuthLayout
       icon={UserPlus}
@@ -111,10 +168,14 @@ export default function Register() {
         </>
       }
     >
-      <Button variant="outline" className="w-full h-12 text-sm font-medium mb-6" onClick={handleGoogle}>
-        <GoogleIcon className="w-5 h-5 mr-2" />
-        Continue with Google
-      </Button>
+      {googleConfigured ? (
+        <div ref={googleButtonRef} className="mb-6 flex min-h-10 justify-center" />
+      ) : (
+        <Button type="button" variant="outline" className="mb-6 h-12 w-full text-sm font-medium" onClick={() => setError('Google sign-in is not configured. Add VITE_GOOGLE_CLIENT_ID to the frontend .env file and restart Vite.')}>
+          <GoogleIcon className="mr-2 h-5 w-5" />
+          Continue with Google
+        </Button>
+      )}
 
       <div className="relative mb-6">
         <div className="absolute inset-0 flex items-center"><div className="w-full border-t border-border" /></div>
@@ -124,6 +185,10 @@ export default function Register() {
       {error && <div className="mb-4 p-3 rounded-lg bg-destructive/10 text-destructive text-sm">{error}</div>}
 
       <form onSubmit={handleSubmit} className="space-y-4">
+        <div className="space-y-2">
+          <Label htmlFor="name">Full name</Label>
+          <Input id="name" type="text" autoComplete="name" placeholder="Your full name" value={name} onChange={(e) => setName(e.target.value)} className="h-12" required />
+        </div>
         <div className="space-y-2">
           <Label htmlFor="email">Email</Label>
           <div className="relative">
@@ -136,7 +201,7 @@ export default function Register() {
           <Label htmlFor="password">Password</Label>
           <div className="relative">
             <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" aria-hidden="true" />
-            <Input id="password" type="password" autoComplete="new-password" placeholder="••••••••" value={password} onChange={(e) => setPassword(e.target.value)} className="pl-10 h-12" required />
+            <Input id="password" type="password" autoComplete="new-password" placeholder="At least 8 characters" value={password} onChange={(e) => setPassword(e.target.value)} className="pl-10 h-12" minLength={8} required />
           </div>
         </div>
 

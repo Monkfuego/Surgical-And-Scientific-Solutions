@@ -52,6 +52,7 @@ logs/
 # Flask
 instance/
 .webassets-cache
+uploads/
 
 # Testing
 .pytest_cache/

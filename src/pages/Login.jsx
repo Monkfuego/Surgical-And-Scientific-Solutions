@@ -8,8 +8,7 @@ import AuthLayout from '@/components/AuthLayout';
 import GoogleIcon from '@/components/GoogleIcon';
 import { safeReturnTo } from '@/lib/authReturnTo';
 import { setSessionUser } from '@/lib/AuthContext';
-
-const USERS_KEY = 'sss_users';
+import { authAPI } from '@/admin/api';
 
 export default function Login() {
   const [email, setEmail] = useState('');
@@ -17,32 +16,70 @@ export default function Login() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const returnTo = safeReturnTo();
+  const googleButtonRef = React.useRef(null);
+  const googleConfigured = Boolean(import.meta.env.VITE_GOOGLE_CLIENT_ID);
+
+  const handleGoogleCredential = React.useCallback(async (response) => {
+    setError('');
+    setLoading(true);
+    try {
+      const result = await authAPI.google(response.credential);
+      if (!result?.data?.user || !result?.data?.token) throw new Error('Google sign-in failed');
+      setSessionUser({ ...result.data.user, token: result.data.token });
+      window.location.href = returnTo;
+    } catch (err) {
+      setError(err.message || 'Google sign-in failed');
+    } finally {
+      setLoading(false);
+    }
+  }, [returnTo]);
+
+  React.useEffect(() => {
+    const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID;
+    if (!clientId || !googleButtonRef.current) return undefined;
+    const render = () => {
+      if (!window.google?.accounts?.id || !googleButtonRef.current) return;
+      window.google.accounts.id.initialize({ client_id: clientId, callback: handleGoogleCredential });
+      window.google.accounts.id.renderButton(googleButtonRef.current, { theme: 'outline', size: 'large', width: 360 });
+    };
+    if (window.google?.accounts?.id) {
+      render();
+      return undefined;
+    }
+    const script = document.createElement('script');
+    script.src = 'https://accounts.google.com/gsi/client';
+    script.async = true;
+    script.onload = render;
+    document.head.appendChild(script);
+    return () => script.remove();
+  }, [handleGoogleCredential]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
     setLoading(true);
     try {
-      const raw = localStorage.getItem(USERS_KEY) || '[]';
-      const users = JSON.parse(raw);
-      const match = users.find((user) => user.email.toLowerCase() === email.toLowerCase() && user.password === password);
-      if (!match) {
-        throw new Error('Invalid email or password');
+      const response = await authAPI.login(email.trim(), password);
+      const account = response?.data?.user;
+      const token = response?.data?.token;
+      if (!account || !token) {
+        throw new Error('The server returned an invalid sign-in response.');
       }
-
-      setSessionUser({ email: match.email, name: match.name || match.email, role: match.role || 'customer' });
+      setSessionUser({ ...account, token });
       window.location.href = returnTo;
     } catch (err) {
-      setError(err.message || 'Invalid email or password');
+      setError(getFriendlyLoginError(err));
     } finally {
       setLoading(false);
     }
-  };
 
-  const handleGoogle = () => {
-    const googleUser = { email: `${email || 'guest'}@gmail.com`, name: 'Google User', role: 'customer' };
-    setSessionUser(googleUser);
-    window.location.href = returnTo;
+    function getFriendlyLoginError(error) {
+      const message = String(error?.message || '');
+      if (/verify your email/i.test(message)) return 'Please verify your email before logging in. Check your inbox for the verification code.';
+      if (/invalid email or password/i.test(message)) return 'The email or password is incorrect. Please try again.';
+      if (/network|failed to fetch|fetch/i.test(message)) return 'We could not reach the server. Please check your connection and try again.';
+      return 'We could not sign you in. Please try again.';
+    }
   };
 
   return (
@@ -59,10 +96,14 @@ export default function Login() {
         </>
       }
     >
-      <Button variant="outline" className="w-full h-12 text-sm font-medium mb-6" onClick={handleGoogle}>
-        <GoogleIcon className="w-5 h-5 mr-2" />
-        Continue with Google
-      </Button>
+      {googleConfigured ? (
+        <div ref={googleButtonRef} className="mb-6 flex min-h-10 justify-center" />
+      ) : (
+        <Button type="button" variant="outline" className="mb-6 h-12 w-full text-sm font-medium" onClick={() => setError('Google sign-in is not configured. Add VITE_GOOGLE_CLIENT_ID to the frontend .env file and restart Vite.')}>
+          <GoogleIcon className="mr-2 h-5 w-5" />
+          Continue with Google
+        </Button>
+      )}
 
       <div className="relative mb-6">
         <div className="absolute inset-0 flex items-center">
