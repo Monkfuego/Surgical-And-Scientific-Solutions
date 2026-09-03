@@ -58,10 +58,11 @@ def create_app(config_name=None):
     
     # Serve uploaded files
     upload_folder = os.path.join(os.path.dirname(__file__), 'uploads')
-    os.makedirs(upload_folder, exist_ok=True)
     
     @app.route('/uploads/<path:filename>')
     def serve_upload(filename):
+        if not os.path.isdir(upload_folder):
+            return jsonify({'success': False, 'message': 'Local media storage is not available'}), 404
         return send_from_directory(upload_folder, filename)
     
     # Register blueprints with API prefix
