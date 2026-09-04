@@ -20,6 +20,7 @@ export default function Products() {
   const [availability, setAvailability] = useState("all");
   const [priceMin, setPriceMin] = useState("");
   const [priceMax, setPriceMax] = useState("");
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
 
   useEffect(() => setSearch(q), [q]);
 
@@ -114,14 +115,34 @@ export default function Products() {
 
       {/* Sticky filter utility belt */}
       <div className="sticky top-16 z-30 bg-background/95 backdrop-blur-md border-b border-border">
-        <div className="mx-auto max-w-7xl px-6 py-3 flex items-center gap-3 overflow-x-auto">
-          <span className="flex items-center gap-1.5 label-caps text-muted-foreground shrink-0">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-2 px-4 py-3 sm:px-6">
+          <button type="button" onClick={() => setMobileFiltersOpen((open) => !open)} className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-border bg-background px-3 py-1.5 text-xs font-semibold text-primary hover:border-accent lg:hidden">
             <SlidersHorizontal className="h-3.5 w-3.5" /> Filters
-          </span>
+          </button>
 
           <FilterSelect label="Sort" value={sort} onChange={(v) => setParam("sort", v)} options={[
             { value: "relevance", label: "Relevance" }, { value: "price_asc", label: "Price: low to high" }, { value: "price_desc", label: "Price: high to low" }, { value: "name_asc", label: "Name A–Z" }, { value: "name_desc", label: "Name Z–A" }, { value: "newest", label: "Newest" },
           ]} />
+          <div className="flex min-w-0 flex-wrap items-center gap-2 lg:hidden">
+            <FilterSelect label="Category" value={activeCategory} onChange={(value) => {
+              const next = new URLSearchParams(params);
+              if (!value || value === "all") next.delete("category"); else next.set("category", value);
+              next.delete("sub");
+              setParams(next, { replace: true });
+            }} options={[{ value: "all", label: "All categories" }, ...CATEGORIES.map((category) => ({ value: category.slug, label: category.short || category.name }))]} />
+            <FilterSelect label="Supplier" value={activeSupplier} onChange={(value) => setParam("supplier", value)} options={[{ value: "", label: "All suppliers" }, ...suppliers.map((supplier) => ({ value: supplier.id, label: supplier.name || supplier.company }))]} />
+            <FilterSelect label="Availability" value={availability} onChange={setAvailability} options={[{ value: "all", label: "All availability" }, { value: "In Stock", label: "In stock" }, { value: "Made to Order", label: "Made to order" }, { value: "Limited", label: "Limited stock" }]} />
+          </div>
+          <div className="hidden flex-wrap items-center gap-2 lg:flex">
+            <FilterSelect label="Category" value={activeCategory} onChange={(value) => {
+              const next = new URLSearchParams(params);
+              if (!value || value === "all") next.delete("category"); else next.set("category", value);
+              next.delete("sub");
+              setParams(next, { replace: true });
+            }} options={[{ value: "all", label: "All categories" }, ...CATEGORIES.map((category) => ({ value: category.slug, label: category.short || category.name }))]} />
+            <FilterSelect label="Supplier" value={activeSupplier} onChange={(value) => setParam("supplier", value)} options={[{ value: "", label: "All suppliers" }, ...suppliers.map((supplier) => ({ value: supplier.id, label: supplier.name || supplier.company }))]} />
+            <FilterSelect label="Availability" value={availability} onChange={setAvailability} options={[{ value: "all", label: "All availability" }, { value: "In Stock", label: "In stock" }, { value: "Made to Order", label: "Made to order" }, { value: "Limited", label: "Limited stock" }]} />
+          </div>
 
           {hasFilters && (
             <button
@@ -141,7 +162,7 @@ export default function Products() {
       {/* Results */}
       <div className="mx-auto max-w-7xl px-6 py-10">
         <div className="grid gap-8 lg:grid-cols-[15rem_minmax(0,1fr)]">
-          <aside className="space-y-6 lg:sticky lg:top-28 lg:self-start">
+          <aside className={`${mobileFiltersOpen ? "block" : "hidden"} space-y-6 rounded-lg border border-border bg-card p-4 lg:sticky lg:top-28 lg:block lg:self-start lg:border-0 lg:bg-transparent lg:p-0`}>
             <ChipGroup
               label="Category"
               options={[{ value: "all", label: "All categories" }, ...CATEGORIES.map((category) => ({ value: category.slug, label: category.short || category.name }))]}

@@ -13,6 +13,7 @@ export default function Navbar() {
   const [searchQuery, setSearchQuery] = useState("");
   const [scrolled, setScrolled] = useState(false);
   const searchRef = useRef(null);
+  const megaCloseTimer = useRef(null);
   const { user, isAuthenticated, isAdmin, logout } = useAuth();
   const { buyCount } = useCart();
   const { data: products = [] } = useProducts();
@@ -54,6 +55,18 @@ export default function Navbar() {
       document.body.style.overflow = "";
     };
   }, [mobileOpen]);
+
+  useEffect(() => () => window.clearTimeout(megaCloseTimer.current), []);
+
+  const openMegaMenu = () => {
+    window.clearTimeout(megaCloseTimer.current);
+    setMegaOpen(true);
+  };
+
+  const closeMegaMenu = () => {
+    window.clearTimeout(megaCloseTimer.current);
+    megaCloseTimer.current = window.setTimeout(() => setMegaOpen(false), 120);
+  };
 
   const submitSearch = (e) => {
     e.preventDefault();
@@ -104,12 +117,12 @@ export default function Navbar() {
                 <NavLink key={l.to} to={l.to} label={l.label} active={location.pathname === l.to} />
               ))}
 
-              <div className="relative" onMouseEnter={() => setMegaOpen(true)} onMouseLeave={() => setMegaOpen(false)}>
+              <div className="relative" onMouseEnter={openMegaMenu} onMouseLeave={closeMegaMenu}>
                 <button className="flex items-center gap-1 px-3.5 py-2 text-sm font-medium text-foreground/80 hover:text-foreground transition-colors">
                   Categories
                   <ChevronDown className={`h-3.5 w-3.5 transition-transform ${megaOpen ? "rotate-180" : ""}`} />
                 </button>
-                {megaOpen && <MegaMenu categories={categories} />}
+                {megaOpen && <MegaMenu categories={categories} scrolled={scrolled} onMouseEnter={openMegaMenu} onMouseLeave={closeMegaMenu} />}
               </div>
 
               {navLinks.slice(2).map((l) => (
@@ -249,12 +262,12 @@ function NavLink({ to, label, active }) {
   );
 }
 
-function MegaMenu({ categories }) {
+function MegaMenu({ categories, scrolled, onMouseEnter, onMouseLeave }) {
   const columnCount = Math.min(4, Math.max(1, Math.ceil(categories.length / 4)));
   const itemsPerColumn = Math.ceil(categories.length / columnCount);
   const cols = Array.from({ length: columnCount }, (_, index) => categories.slice(index * itemsPerColumn, (index + 1) * itemsPerColumn));
   return (
-    <div className="absolute left-1/2 top-full max-h-[calc(100vh-5rem)] w-[min(94vw,78rem)] -translate-x-1/2 overflow-y-auto pt-2">
+    <div onMouseEnter={onMouseEnter} onMouseLeave={onMouseLeave} className={`fixed left-1/2 z-[55] w-[min(96vw,80rem)] -translate-x-1/2 overflow-y-auto pt-2 ${scrolled ? "top-16" : "top-[6.25rem]"} max-h-[calc(100vh-5rem)]`}>
       <div className="overflow-hidden rounded-lg border border-border bg-popover shadow-2xl">
         <div className="grid grid-cols-1 divide-x divide-border sm:grid-cols-2 lg:grid-cols-4">
           {cols.map((col, ci) => (
