@@ -242,3 +242,6 @@ Before production use:
 - Enable Gmail IMAP if using inbox synchronization.
 - Remove any `reset_password` flags from `ADMIN_USERS_JSON` after provisioning.
 - Confirm Cloudinary, Supabase, SMTP, and CORS settings in Vercel.
+
+
+Mock or Mog
