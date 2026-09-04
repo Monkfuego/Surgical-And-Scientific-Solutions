@@ -4,7 +4,7 @@ Medical, surgical, and laboratory supplies storefront with a React/Vite frontend
 
 **Production:** https://surgical-and-scientific-solutions-r.vercel.app
 
-## Stack
+## Stack 
 
 | Area | Technology | 
 | --- | --- |
