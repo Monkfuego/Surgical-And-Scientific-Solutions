@@ -16,6 +16,11 @@ const IMAGE_RATIOS = [
   { id: 'supply', label: 'Supply range', ratio: '4:3', width: 1200, height: 900 },
 ];
 
+const getPrimaryImageUrl = (product) => {
+  const image = product.image || product.images?.[0]?.image_url || product.images?.[0]?.url || '';
+  return image.startsWith('/') ? `${MEDIA_BASE_URL}${image}` : image;
+};
+
 const cropProductImage = (file) => new Promise((resolve, reject) => {
   const reader = new FileReader();
   reader.onerror = () => reject(new Error('Could not read image'));
@@ -457,7 +462,14 @@ export function ProductsManagement() {
       {/* Products Table */}
       <div className="overflow-x-auto rounded-xl border border-border bg-card shadow-sm">
         {loading ? (
-          <div className="p-6 text-center">Loading...</div>
+          <div className="divide-y divide-border p-2">
+            {Array.from({ length: 6 }, (_, index) => (
+              <div key={index} className="flex animate-pulse items-center gap-3 p-4">
+                <div className="h-12 w-12 rounded-lg bg-muted" />
+                <div className="space-y-2"><div className="h-3 w-48 rounded bg-muted" /><div className="h-2 w-24 rounded bg-muted" /></div>
+              </div>
+            ))}
+          </div>
         ) : products.length === 0 ? (
           <div className="p-6 text-center text-muted-foreground">No products found</div>
         ) : (
@@ -474,12 +486,18 @@ export function ProductsManagement() {
               </tr>
             </thead>
             <tbody>
-              {products.map((product) => (
-                <tr key={product.id} className="border-b border-border hover:bg-muted/50">
+              {products.map((product, index) => (
+                <tr key={product.id} className="animate-fade-up border-b border-border hover:bg-muted/50" style={{ animationDelay: `${Math.min(index, 9) * 35}ms` }}>
                   <td className="px-4 py-3">
                     <div className="flex min-w-[220px] items-center gap-3">
-                      {product.image || product.images?.[0]?.image_url ? (
-                        <img src={product.image || product.images[0].image_url} alt="" className="h-12 w-12 rounded-lg border border-border object-cover" />
+                      {getPrimaryImageUrl(product) ? (
+                        <img
+                          src={getPrimaryImageUrl(product)}
+                          alt=""
+                          loading="lazy"
+                          decoding="async"
+                          className="h-12 w-12 rounded-lg border border-border object-cover"
+                        />
                       ) : (
                         <div className="grid h-12 w-12 place-items-center rounded-lg border border-dashed border-border bg-muted text-muted-foreground"><ImageIcon size={18} /></div>
                       )}

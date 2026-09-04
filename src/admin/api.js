@@ -348,6 +348,10 @@ export const suppliersAPI = {
     }),
 };
 
+export const dashboardAPI = {
+  getStats: () => apiFetch('/admin/dashboard/stats'),
+};
+
 export const authAPI = {
   login: (email, password) =>
     apiFetch('/auth/login', {

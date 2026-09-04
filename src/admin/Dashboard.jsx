@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { IndianRupee, MessageSquare, Package, ShoppingCart, Tags, TrendingUp, Users } from "lucide-react";
-import { productsAPI, suppliersAPI, categoriesAPI, enquiriesAPI } from "./api";
+import { dashboardAPI } from "./api";
 
 export function Dashboard() {
   const [stats, setStats] = useState({
@@ -17,31 +17,28 @@ export function Dashboard() {
     cartItems: 0,
   });
   const [activeCarts, setActiveCarts] = useState([]);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     const fetchStats = async () => {
       try {
-        const [products, suppliers, categories, submitted, inReview, replied, closed] = await Promise.all([
-          productsAPI.getAll({ limit: 1 }),
-          suppliersAPI.getAll(1, 1),
-          categoriesAPI.getAll(),
-          enquiriesAPI.getAll({ status: "submitted", limit: 1 }).catch(() => null),
-          enquiriesAPI.getAll({ status: "in_review", limit: 1 }).catch(() => null),
-          enquiriesAPI.getAll({ status: "replied", limit: 1 }).catch(() => null),
-          enquiriesAPI.getAll({ status: "closed", limit: 1 }).catch(() => null),
-        ]);
+        const response = await dashboardAPI.getStats();
+        const data = response?.data || {};
+        const enquiries = data.enquiries || {};
         setStats((current) => ({
           ...current,
-          totalProducts: products?.data?.pagination?.total || 0,
-          totalSuppliers: suppliers?.data?.pagination?.total || 0,
-          totalCategories: Array.isArray(categories?.data) ? categories.data.length : 0,
-          newEnquiries: submitted?.data?.pagination?.total || 0,
-          inReviewEnquiries: inReview?.data?.pagination?.total || 0,
-          repliedEnquiries: replied?.data?.pagination?.total || 0,
-          closedEnquiries: closed?.data?.pagination?.total || 0,
+          totalProducts: data.total_products || 0,
+          totalSuppliers: data.total_suppliers || 0,
+          totalCategories: data.total_categories || 0,
+          newEnquiries: enquiries.submitted || 0,
+          inReviewEnquiries: enquiries.in_review || 0,
+          repliedEnquiries: enquiries.replied || 0,
+          closedEnquiries: enquiries.closed || 0,
         }));
       } catch (error) {
         console.error("Failed to fetch dashboard stats:", error);
+      } finally {
+        setLoading(false);
       }
     };
 
@@ -94,9 +91,9 @@ export function Dashboard() {
 
       <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {metrics.map(({ title, value, icon: Icon, tone }, index) => (
-          <div key={title} className="animate-fade-up rounded-xl border border-border bg-card p-5 shadow-sm" style={{ animationDelay: `${index * 55}ms` }}>
+          <div key={title} className={`rounded-xl border border-border bg-card p-5 shadow-sm ${loading ? "animate-pulse" : "animate-fade-up"}`} style={{ animationDelay: `${index * 55}ms` }}>
             <div className="flex items-start justify-between gap-3">
-              <div><p className="text-xs font-medium text-muted-foreground">{title}</p><p className="mt-3 text-2xl font-bold text-primary">{value}</p></div>
+              <div><p className="text-xs font-medium text-muted-foreground">{title}</p><p className={`mt-3 text-2xl font-bold text-primary ${loading ? "h-8 w-20 rounded bg-muted text-transparent" : ""}`}>{loading ? "0" : value}</p></div>
               <div className={`grid h-10 w-10 place-items-center rounded-lg ${tone === "gold" ? "bg-accent/20 text-primary" : tone === "green" ? "bg-emerald-100 text-emerald-700" : "bg-primary/10 text-primary"}`}><Icon size={19} /></div>
             </div>
           </div>

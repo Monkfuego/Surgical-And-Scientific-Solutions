@@ -22,6 +22,7 @@ from routes_enquiries import enquiries_bp
 from routes_settings import settings_bp
 from routes_admin_suppliers import suppliers_bp
 from routes_admin_products import admin_products_bp
+from routes_admin_dashboard import dashboard_bp
 
 def create_app(config_name=None):
     """Application factory"""
@@ -98,6 +99,7 @@ def create_app(config_name=None):
     # Admin routes
     register_api_blueprint(suppliers_bp)
     register_api_blueprint(admin_products_bp)
+    register_api_blueprint(dashboard_bp)
     
     # Health check endpoint
     @app.route('/health', methods=['GET'])
