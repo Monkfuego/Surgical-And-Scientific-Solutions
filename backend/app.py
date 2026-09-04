@@ -14,7 +14,7 @@ from sqlalchemy import inspect as sqlalchemy_inspect
 load_dotenv()
 
 from config import config
-from models import db, User, Category
+from models import db, User, Category, EnquiryMessage
 from routes_auth import auth_bp
 from routes_products import products_bp
 from routes_categories import categories_bp
@@ -149,6 +149,7 @@ def create_app(config_name=None):
         if 'replied_at' not in enquiry_columns:
             db.session.execute(db.text('ALTER TABLE enquiries ADD COLUMN replied_at TIMESTAMP'))
             db.session.commit()
+        db.create_all()
         configured_admins = os.getenv('ADMIN_USERS_JSON', '')
         if configured_admins:
             try:

@@ -5,7 +5,7 @@ from datetime import datetime
 import os
 from flask import Blueprint, request, current_app
 from flask_jwt_extended import get_jwt_identity
-from models import Enquiry, User, db
+from models import Enquiry, EnquiryMessage, User, db
 from utils import success_response, error_response, validate_email, admin_required, paginate
 from mail_utils import (
     send_email,
@@ -55,13 +55,22 @@ def submit_enquiry():
 
         db.session.add(enquiry)
         db.session.commit()
+        db.session.add(EnquiryMessage(
+            enquiry_id=enquiry.id,
+            sender_type='customer',
+            sender_name=enquiry.name,
+            sender_email=enquiry.email,
+            body=enquiry.message or 'Enquiry submitted without a message.',
+        ))
+        db.session.commit()
 
         try:
             send_email(
                 enquiry.email,
-                'We received your enquiry - Surgical & Scientific Solutions',
-                enquiry_acknowledgment_email(enquiry.name, enquiry.product),
-                f'Hello {enquiry.name}, thank you for your enquiry. Our team will get back to you shortly.',
+                f'[Enquiry {enquiry.id}] We received your enquiry - Surgical & Scientific Solutions',
+                enquiry_acknowledgment_email(enquiry.name, enquiry.product, enquiry.id),
+                f'Hello {enquiry.name}, thank you for your enquiry. Your reference is {enquiry.id}. Our team will get back to you shortly.',
+                reply_to=os.getenv('INBOUND_REPLY_EMAIL', os.getenv('MAIL_DEFAULT_SENDER')),
             )
         except Exception:
             current_app.logger.exception('Enquiry acknowledgment email failed for %s', enquiry.email)
@@ -151,14 +160,15 @@ def reply_to_enquiry(enquiry_id):
             return error_response('Reply message is required', 400)
 
         admin = User.query.get(get_jwt_identity())
-        admin_name = (admin.full_name or admin.email) if admin else 'Support Team'
+        admin_name = (admin.name or admin.email) if admin else 'Support Team'
 
         try:
             send_email(
                 enquiry.email,
-                f'Re: Your enquiry - Surgical & Scientific Solutions',
+                f'[Enquiry {enquiry.id}] Response from Surgical & Scientific Solutions',
                 enquiry_reply_email(enquiry, message, admin_name),
                 f'Hello {enquiry.name},\n\n{message}\n\nBest regards,\n{admin_name}\nSurgical And Scientific Solutions',
+                reply_to=os.getenv('INBOUND_REPLY_EMAIL', os.getenv('MAIL_DEFAULT_SENDER')),
             )
         except Exception:
             current_app.logger.exception('Enquiry reply email failed for enquiry %s', enquiry_id)
@@ -167,9 +177,60 @@ def reply_to_enquiry(enquiry_id):
         enquiry.reply_message = message
         enquiry.replied_at = datetime.utcnow()
         enquiry.status = 'replied'
+        db.session.add(EnquiryMessage(
+            enquiry_id=enquiry.id,
+            sender_type='admin',
+            sender_name=admin_name,
+            sender_email=admin.email if admin else None,
+            body=message,
+        ))
         db.session.commit()
 
         return success_response(enquiry.to_dict(), 'Reply sent to the customer')
     except Exception as e:
         db.session.rollback()
         return error_response(str(e), 500)
+
+
+@enquiries_bp.route('/inbound', methods=['POST'])
+def receive_inbound_message():
+    """Receive customer email replies from an inbound-mail provider webhook."""
+    expected_secret = os.getenv('INBOUND_EMAIL_WEBHOOK_SECRET')
+    provided_secret = request.headers.get('X-Inbound-Email-Secret') or request.args.get('secret')
+    if not expected_secret or provided_secret != expected_secret:
+        return error_response('Unauthorized', 401)
+
+    data = request.get_json(silent=True) or {}
+    subject = str(data.get('subject') or '')
+    body = str(data.get('text') or data.get('body') or '').strip()
+    sender_email = str(data.get('from_email') or data.get('from') or '').strip().lower()
+    sender_name = str(data.get('from_name') or sender_email).strip()
+    external_id = str(data.get('message_id') or data.get('id') or '').strip() or None
+    enquiry_id = str(data.get('enquiry_id') or '').strip()
+    if not enquiry_id:
+        marker = '[enquiry '
+        lowered = subject.lower()
+        if marker in lowered:
+            enquiry_id = subject[lowered.index(marker) + len(marker):].split(']', 1)[0].strip()
+
+    if not enquiry_id or not body or not validate_email(sender_email):
+        return error_response('A valid enquiry_id, sender email, and message body are required', 400)
+    enquiry = Enquiry.query.get(enquiry_id)
+    if not enquiry:
+        return error_response('Enquiry not found', 404)
+    if sender_email != enquiry.email:
+        return error_response('Sender does not match the enquiry customer', 403)
+    if external_id and EnquiryMessage.query.filter_by(external_message_id=external_id).first():
+        return success_response(enquiry.to_dict(), 'Message already recorded')
+
+    db.session.add(EnquiryMessage(
+        enquiry_id=enquiry.id,
+        sender_type='customer',
+        sender_name=sender_name,
+        sender_email=sender_email,
+        body=body,
+        external_message_id=external_id,
+    ))
+    enquiry.status = 'in_review'
+    db.session.commit()
+    return success_response(enquiry.to_dict(), 'Customer reply recorded')

@@ -245,6 +245,14 @@ class Enquiry(db.Model):
     
     created_at = db.Column(db.DateTime, default=datetime.utcnow, index=True)
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    messages = db.relationship(
+        'EnquiryMessage',
+        backref='enquiry',
+        lazy=True,
+        cascade='all, delete-orphan',
+        order_by='EnquiryMessage.created_at',
+    )
     
     def to_dict(self):
         return {
@@ -260,9 +268,36 @@ class Enquiry(db.Model):
             'status': self.status,
             'reply_message': self.reply_message,
             'replied_at': self.replied_at.isoformat() if self.replied_at else None,
+            'messages': [message.to_dict() for message in self.messages],
             'submitted_at': self.created_at.isoformat(),
             'updated_at': self.updated_at.isoformat()
         }
+
+
+class EnquiryMessage(db.Model):
+    """One message in an enquiry conversation."""
+    __tablename__ = 'enquiry_messages'
+
+    id = db.Column(db.String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    enquiry_id = db.Column(db.String(36), db.ForeignKey('enquiries.id'), nullable=False, index=True)
+    sender_type = db.Column(db.String(20), nullable=False)  # customer, admin, system
+    sender_name = db.Column(db.String(120))
+    sender_email = db.Column(db.String(120))
+    body = db.Column(db.Text, nullable=False)
+    external_message_id = db.Column(db.String(500), unique=True, index=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow, index=True)
+
+    def to_dict(self):
+        return {
+            'id': self.id,
+            'enquiry_id': self.enquiry_id,
+            'sender_type': self.sender_type,
+            'sender_name': self.sender_name,
+            'sender_email': self.sender_email,
+            'body': self.body,
+            'created_at': self.created_at.isoformat(),
+        }
+
 
 class PasswordResetToken(db.Model):
     """Password reset token model"""

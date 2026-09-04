@@ -57,13 +57,20 @@ export function EnquiriesManagement() {
   }, [statusFilter, page]);
 
   const openEnquiry = async (enquiry) => {
-    setSelected(enquiry);
-    setReplyText(enquiry.reply_message || '');
-    if (enquiry.status === 'submitted') {
+    let fullEnquiry = enquiry;
+    try {
+      const response = await enquiriesAPI.get(enquiry.id);
+      fullEnquiry = response?.data || enquiry;
+    } catch (error) {
+      toast.error(error.message || 'Failed to load conversation');
+    }
+    setSelected(fullEnquiry);
+    setReplyText('');
+    if (fullEnquiry.status === 'submitted') {
       try {
-        await enquiriesAPI.updateStatus(enquiry.id, 'in_review');
-        setSelected({ ...enquiry, status: 'in_review' });
-        setEnquiries((items) => items.map((item) => (item.id === enquiry.id ? { ...item, status: 'in_review' } : item)));
+        await enquiriesAPI.updateStatus(fullEnquiry.id, 'in_review');
+        setSelected({ ...fullEnquiry, status: 'in_review' });
+        setEnquiries((items) => items.map((item) => (item.id === fullEnquiry.id ? { ...item, status: 'in_review' } : item)));
       } catch {
         // Non-blocking status update
       }
@@ -194,19 +201,24 @@ export function EnquiriesManagement() {
                   <Detail label="Quantity" value={selected.quantity} />
                 </dl>
 
-                {selected.message && (
-                  <div className="mt-4 rounded-md border border-border bg-muted/40 p-4">
-                    <p className="label-caps text-muted-foreground">Customer message</p>
-                    <p className="mt-2 whitespace-pre-wrap text-sm text-foreground">{selected.message}</p>
-                  </div>
-                )}
-
-                {selected.reply_message && (
-                  <div className="mt-4 rounded-md border border-emerald-200 bg-emerald-50 p-4">
-                    <p className="label-caps text-emerald-700">Reply sent {selected.replied_at ? `· ${formatDate(selected.replied_at)}` : ''}</p>
-                    <p className="mt-2 whitespace-pre-wrap text-sm text-foreground">{selected.reply_message}</p>
-                  </div>
-                )}
+                <div className="mt-4 space-y-3">
+                  <p className="label-caps text-muted-foreground">Conversation</p>
+                  {(selected.messages || []).map((message) => (
+                    <div key={message.id} className={`rounded-md border p-4 ${message.sender_type === 'admin' ? 'border-emerald-200 bg-emerald-50' : 'border-border bg-muted/40'}`}>
+                      <div className="flex items-center justify-between gap-3 text-xs">
+                        <span className="font-semibold text-primary">{message.sender_name || (message.sender_type === 'admin' ? 'Support team' : selected.name)}</span>
+                        <span className="text-muted-foreground">{formatDate(message.created_at)}</span>
+                      </div>
+                      <p className="mt-2 whitespace-pre-wrap text-sm text-foreground">{message.body}</p>
+                    </div>
+                  ))}
+                  {(!selected.messages || selected.messages.length === 0) && selected.message && (
+                    <div className="rounded-md border border-border bg-muted/40 p-4">
+                      <p className="text-xs font-semibold text-primary">{selected.name}</p>
+                      <p className="mt-2 whitespace-pre-wrap text-sm text-foreground">{selected.message}</p>
+                    </div>
+                  )}
+                </div>
 
                 <div className="mt-5">
                   <p className="label-caps text-muted-foreground">Reply to customer (sent by email)</p>

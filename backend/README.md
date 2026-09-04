@@ -61,6 +61,8 @@ The API will be available at `http://localhost:5000/api/v1`
 - `GET /api/v1/enquiries` - Get all enquiries (admin only)
 - `GET /api/v1/enquiries/:id` - Get single enquiry (admin only)
 - `PUT /api/v1/enquiries/:id/status` - Update enquiry status (admin only)
+- `POST /api/v1/enquiries/:id/reply` - Send an admin reply and append it to the ticket (admin only)
+- `POST /api/v1/enquiries/inbound` - Record a customer email reply from an inbound-mail webhook
 
 ### Settings
 - `GET /api/v1/settings/public` - Get public settings
@@ -92,6 +94,30 @@ gunicorn --chdir backend app:app
 
 Set `FLASK_ENV=production`, `DATABASE_URL`, `JWT_SECRET_KEY`, `CORS_ORIGINS`,
 `FRONTEND_URL`, mail settings, and `CLOUDINARY_URL` in the hosting provider.
+
+For persistent email conversations, configure:
+
+- `INBOUND_REPLY_EMAIL` - the mailbox/address configured with your inbound email provider
+- `INBOUND_EMAIL_WEBHOOK_SECRET` - secret required by `POST /api/v1/enquiries/inbound`
+
+The customer-facing reply emails include `[Enquiry <ticket-id>]` in the subject and
+set `Reply-To` to `INBOUND_REPLY_EMAIL`. Configure the mailbox/provider to forward
+incoming messages to the inbound endpoint using this JSON shape:
+
+```json
+{
+  "subject": "[Enquiry ticket-id] Re: your message",
+  "from_email": "customer@example.com",
+  "from_name": "Customer Name",
+  "text": "The customer's reply",
+  "message_id": "<provider-message-id>",
+  "enquiry_id": "ticket-id"
+}
+```
+
+The webhook secret must be sent as the `X-Inbound-Email-Secret` header. Inbound
+messages are rejected if the sender email does not match the ticket customer, and
+duplicate provider message IDs are ignored.
 
 Uploaded product images are stored in Cloudinary under `sss/products`; do not
 rely on the local `backend/uploads` directory in production.
