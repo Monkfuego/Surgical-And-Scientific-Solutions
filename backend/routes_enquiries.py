@@ -6,6 +6,7 @@ from email import message_from_bytes
 from email.utils import parseaddr
 import imaplib
 import os
+import re
 from flask import Blueprint, request, current_app
 from flask_jwt_extended import get_jwt_identity
 from models import Enquiry, EnquiryMessage, User, db
@@ -52,23 +53,42 @@ def _email_body(message):
     return (payload or b'').decode(message.get_content_charset() or 'utf-8', errors='replace').strip()
 
 
+def _clean_inbound_body(body):
+    """Keep the new reply and remove quoted email history from it."""
+    lines = str(body or '').replace('\r\n', '\n').replace('\r', '\n').split('\n')
+    cut_at = len(lines)
+    for index, line in enumerate(lines):
+        if re.match(r'^\s*On .{1,240} wrote:\s*$', line, re.IGNORECASE):
+            cut_at = index
+            break
+        if re.match(r'^\s*-{2,}\s*Original Message\s*-{2,}\s*$', line, re.IGNORECASE):
+            cut_at = index
+            break
+        if line.lstrip().startswith('>'):
+            cut_at = index
+            break
+    cleaned = '\n'.join(lines[:cut_at]).strip()
+    return re.sub(r'\n{3,}', '\n\n', cleaned)
+
+
 def _sync_mailbox():
     """Import customer replies from the configured Gmail/IMAP inbox."""
     global _last_mailbox_sync
     if os.getenv('MAIL_INBOX_SYNC', 'true').lower() != 'true':
-        return
+        return 0
     now = datetime.utcnow()
     if _last_mailbox_sync and (now - _last_mailbox_sync).total_seconds() < 60:
-        return
+        return 0
     username = os.getenv('MAIL_USERNAME')
     password = os.getenv('MAIL_PASSWORD')
     if not username or not password:
-        return
+        return 0
 
+    imported = 0
     mailbox = imaplib.IMAP4_SSL(
         os.getenv('MAIL_IMAP_SERVER', 'imap.gmail.com'),
         int(os.getenv('MAIL_IMAP_PORT', '993')),
-        timeout=10,
+        timeout=int(os.getenv('MAIL_IMAP_TIMEOUT', '5')),
     )
     try:
         mailbox.login(username, password)
@@ -87,7 +107,7 @@ def _sync_mailbox():
             sender_name, sender_email = parseaddr(parsed.get('From', ''))
             sender_email = sender_email.strip().lower()
             subject = parsed.get('Subject', '')
-            body = _email_body(parsed)
+            body = _clean_inbound_body(_email_body(parsed))
             marker = '[enquiry '
             lowered = subject.lower()
             enquiry_id = ''
@@ -105,8 +125,10 @@ def _sync_mailbox():
                 external_message_id=external_id,
             ))
             enquiry.status = 'in_review'
+            imported += 1
         db.session.commit()
         _last_mailbox_sync = now
+        return imported
     finally:
         try:
             mailbox.logout()
@@ -193,10 +215,6 @@ def submit_enquiry():
 def get_enquiries():
     """Get all enquiries (admin only)"""
     try:
-        try:
-            _sync_mailbox()
-        except (imaplib.IMAP4.error, OSError) as error:
-            current_app.logger.warning('Inbound mailbox sync failed: %s', error)
         status = request.args.get('status')
         page = request.args.get('page', 1, type=int)
         limit = request.args.get('limit', 20, type=int)
@@ -210,6 +228,18 @@ def get_enquiries():
         return success_response(result)
     except Exception as e:
         return error_response(str(e), 500)
+
+
+@enquiries_bp.route('/sync', methods=['POST'])
+@admin_required
+def sync_enquiries_mailbox():
+    """Synchronize mailbox replies without blocking the enquiry list request."""
+    try:
+        imported = _sync_mailbox()
+        return success_response({'imported': imported or 0}, 'Mailbox synchronized')
+    except (imaplib.IMAP4.error, OSError) as error:
+        current_app.logger.warning('Inbound mailbox sync failed: %s', error)
+        return error_response('Mailbox synchronization failed', 503)
 
 @enquiries_bp.route('/<enquiry_id>', methods=['GET'])
 @admin_required
@@ -306,7 +336,9 @@ def receive_inbound_message():
 
     data = request.get_json(silent=True) or {}
     subject = str(data.get('subject') or '')
-    body = str(data.get('text') or data.get('body') or data.get('text_body') or '').strip()
+    body = _clean_inbound_body(
+        data.get('text') or data.get('body') or data.get('text_body') or ''
+    )
     raw_sender = str(data.get('from_email') or data.get('from') or data.get('sender') or '').strip()
     parsed_name, parsed_email = parseaddr(raw_sender)
     sender_email = (parsed_email or raw_sender).strip().lower()

@@ -56,6 +56,20 @@ export function EnquiriesManagement() {
     fetchEnquiries();
   }, [statusFilter, page]);
 
+  useEffect(() => {
+    let active = true;
+    const syncMailbox = async () => {
+      try {
+        await enquiriesAPI.syncMailbox();
+        if (active) await fetchEnquiries();
+      } catch {
+        // Mailbox synchronization is intentionally non-blocking for the inbox.
+      }
+    };
+    syncMailbox();
+    return () => { active = false; };
+  }, []);
+
   const openEnquiry = async (enquiry) => {
     let fullEnquiry = enquiry;
     try {

@@ -161,7 +161,11 @@ def send_email(to_email, subject, html_body, text_body=None, reply_to=None):
         message['Reply-To'] = reply_to
     message.set_content(text_body or 'Please view this email in an HTML-compatible email client.')
     message.add_alternative(html_body, subtype='html')
-    with smtplib.SMTP(server, int(os.getenv('MAIL_PORT', '587')), timeout=20) as smtp:
+    with smtplib.SMTP(
+        server,
+        int(os.getenv('MAIL_PORT', '587')),
+        timeout=int(os.getenv('MAIL_TIMEOUT', '10')),
+    ) as smtp:
         if os.getenv('MAIL_USE_TLS', 'True').lower() == 'true':
             smtp.starttls()
         smtp.login(username, password)

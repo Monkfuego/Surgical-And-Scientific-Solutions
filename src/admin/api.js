@@ -476,6 +476,12 @@ export const enquiriesAPI = {
     return apiFetch(`/enquiries?${params.toString()}`);
   },
 
+  syncMailbox: () =>
+    apiFetch('/enquiries/sync', {
+      method: 'POST',
+      body: JSON.stringify({}),
+    }),
+
   get: (id) => apiFetch(`/enquiries/${id}`),
 
   updateStatus: (id, status) =>

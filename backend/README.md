@@ -105,8 +105,9 @@ For persistent email conversations, configure:
 
 - `INBOUND_REPLY_EMAIL` - the mailbox/address configured with your inbound email provider
 - `INBOUND_EMAIL_WEBHOOK_SECRET` - secret required by `POST /api/v1/enquiries/inbound`
-- `MAIL_INBOX_SYNC` - set to `true` (default) to import Gmail/IMAP replies whenever the admin opens the enquiry inbox
+- `MAIL_INBOX_SYNC` - set to `true` (default) to enable Gmail/IMAP reply imports
 - `MAIL_IMAP_SERVER` / `MAIL_IMAP_PORT` - optional IMAP server settings; defaults to `imap.gmail.com` / `993`
+- `MAIL_TIMEOUT` / `MAIL_IMAP_TIMEOUT` - outbound SMTP and IMAP connection timeouts; both default to 10 and 5 seconds
 
 The customer-facing reply emails include `[Enquiry <ticket-id>]` in the subject and
 set `Reply-To` to `INBOUND_REPLY_EMAIL`. Configure the mailbox/provider to forward
@@ -128,7 +129,7 @@ messages are rejected if the sender email does not match the ticket customer, an
 duplicate provider message IDs are ignored.
 
 When `MAIL_USERNAME` and `MAIL_PASSWORD` are configured, the admin enquiry list
-also synchronizes the last 50 messages from the IMAP inbox. Gmail users must
+starts a non-blocking mailbox synchronization for the last 50 messages. Gmail users must
 enable IMAP and use an app password. This fallback means a separate inbound
 provider is not required for Gmail, although the webhook remains available for
 real-time provider integrations.
