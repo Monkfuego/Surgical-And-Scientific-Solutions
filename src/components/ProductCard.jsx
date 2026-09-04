@@ -32,7 +32,17 @@ export default function ProductCard({ product }) {
     <Link to={`/products/${slug}`} className="group relative flex flex-col bg-card overflow-hidden shadow-sm hover:shadow-md transition-all duration-300">
       <div className="relative aspect-[4/3] bg-muted overflow-hidden">
         {product.image ? (
-          <Image src={product.image} alt={product.name} className="h-full w-full transition-transform duration-500 group-hover:scale-105" fittingType="fill" />
+          <>
+            <Image src={product.image} alt={product.name} className="h-full w-full transition-transform duration-500 group-hover:scale-105" fittingType="fill" />
+            {product.images?.[1]?.image_url && (
+              <Image
+                src={product.images[1].image_url}
+                alt={`${product.name} alternate view`}
+                className="absolute inset-0 h-full w-full opacity-0 transition-opacity duration-500 group-hover:opacity-100"
+                fittingType="fill"
+              />
+            )}
+          </>
         ) : (
           <div className="h-full w-full grid place-items-center text-muted-foreground/40 label-caps">{cat?.short || "SSS"}</div>
         )}

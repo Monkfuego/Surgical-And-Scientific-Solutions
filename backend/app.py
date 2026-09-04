@@ -142,6 +142,13 @@ def create_app(config_name=None):
         if 'email_verified' not in user_columns:
             db.session.execute(db.text('ALTER TABLE users ADD COLUMN email_verified BOOLEAN DEFAULT FALSE'))
             db.session.commit()
+        enquiry_columns = {column['name'] for column in sqlalchemy_inspect(db.engine).get_columns('enquiries')}
+        if 'reply_message' not in enquiry_columns:
+            db.session.execute(db.text('ALTER TABLE enquiries ADD COLUMN reply_message TEXT'))
+            db.session.commit()
+        if 'replied_at' not in enquiry_columns:
+            db.session.execute(db.text('ALTER TABLE enquiries ADD COLUMN replied_at TIMESTAMP'))
+            db.session.commit()
         configured_admins = os.getenv('ADMIN_USERS_JSON', '')
         if configured_admins:
             try:

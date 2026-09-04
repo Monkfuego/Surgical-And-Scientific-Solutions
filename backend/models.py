@@ -240,6 +240,8 @@ class Enquiry(db.Model):
     message = db.Column(db.Text)
     source = db.Column(db.String(50))  # contact, request-quote
     status = db.Column(db.String(50), default='submitted', index=True)  # submitted, in_review, replied, closed
+    reply_message = db.Column(db.Text)
+    replied_at = db.Column(db.DateTime)
     
     created_at = db.Column(db.DateTime, default=datetime.utcnow, index=True)
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
@@ -256,6 +258,8 @@ class Enquiry(db.Model):
             'message': self.message,
             'source': self.source,
             'status': self.status,
+            'reply_message': self.reply_message,
+            'replied_at': self.replied_at.isoformat() if self.replied_at else None,
             'submitted_at': self.created_at.isoformat(),
             'updated_at': self.updated_at.isoformat()
         }

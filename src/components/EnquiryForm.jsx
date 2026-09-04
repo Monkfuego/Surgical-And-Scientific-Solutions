@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { Send, CheckCircle2, Loader2 } from "lucide-react";
+import { enquiriesAPI } from "../admin/api";
 
 export default function EnquiryForm({ product, source, compact }) {
   const [form, setForm] = useState({
@@ -18,15 +19,24 @@ export default function EnquiryForm({ product, source, compact }) {
 
   const submit = async (e) => {
     e.preventDefault();
-    if (!form.name.trim() || !form.phone.trim()) {
-      setError("Please provide your name and phone number.");
+    if (!form.name.trim() || !form.phone.trim() || !form.email.trim()) {
+      setError("Please provide your name, phone number and email address.");
       return;
     }
     setStatus("submitting");
     setError("");
 
     try {
-      await new Promise((resolve) => setTimeout(resolve, 300));
+      await enquiriesAPI.submit({
+        name: form.name.trim(),
+        email: form.email.trim(),
+        phone: form.phone.trim(),
+        organization: form.organization.trim() || undefined,
+        product: form.product.trim() || undefined,
+        quantity: form.quantity.trim() || undefined,
+        message: form.message.trim() || undefined,
+        source: source || "contact",
+      });
       setStatus("success");
       setForm({
         name: "",
@@ -78,8 +88,8 @@ export default function EnquiryForm({ product, source, compact }) {
         <Field label="Phone *">
           <input className={inputCls} value={form.phone} onChange={update("phone")} placeholder="Phone number" required />
         </Field>
-        <Field label="Email">
-          <input type="email" className={inputCls} value={form.email} onChange={update("email")} placeholder="Email address" />
+        <Field label="Email *">
+          <input type="email" className={inputCls} value={form.email} onChange={update("email")} placeholder="Email address" required />
         </Field>
       </div>
       <div className={compact ? "" : "grid grid-cols-1 sm:grid-cols-2 gap-4"}>

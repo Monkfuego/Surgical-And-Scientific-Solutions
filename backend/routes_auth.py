@@ -5,30 +5,12 @@ from flask import Blueprint, request, current_app
 from flask_jwt_extended import create_access_token, jwt_required, get_jwt_identity
 from models import User, EmailVerification, PasswordResetToken, db
 from utils import success_response, error_response, token_required, validate_email
+from mail_utils import send_email, verification_email, password_reset_email
 from datetime import datetime, timedelta
 import secrets
 import hashlib
 import os
-import smtplib
-from email.message import EmailMessage
 import requests
-
-def _send_email(to_email, subject, body):
-    server = os.getenv('MAIL_SERVER')
-    username = os.getenv('MAIL_USERNAME')
-    password = os.getenv('MAIL_PASSWORD')
-    if not server or not username or not password:
-        raise RuntimeError('Email service is not configured')
-    message = EmailMessage()
-    message['Subject'] = subject
-    message['From'] = os.getenv('MAIL_DEFAULT_SENDER', username)
-    message['To'] = to_email
-    message.set_content(body)
-    with smtplib.SMTP(server, int(os.getenv('MAIL_PORT', '587')), timeout=20) as smtp:
-        if os.getenv('MAIL_USE_TLS', 'True').lower() == 'true':
-            smtp.starttls()
-        smtp.login(username, password)
-        smtp.send_message(message)
 
 def _hash_code(code):
     return hashlib.sha256(code.encode('utf-8')).hexdigest()
@@ -80,9 +62,10 @@ def register():
         db.session.add(verification)
         db.session.commit()
         try:
-            _send_email(
+            send_email(
                 user.email,
                 'Verify your Surgical & Scientific Solutions account',
+                verification_email(user.full_name, code),
                 f'Your verification code is {code}. It expires in 10 minutes.',
             )
         except Exception as mail_error:
@@ -171,9 +154,10 @@ def forgot_password():
         db.session.commit()
         reset_url = f"{os.getenv('FRONTEND_URL', 'http://localhost:5173').rstrip('/')}/reset-password?token={token}"
         try:
-            _send_email(
+            send_email(
                 user.email,
                 'Reset your Surgical & Scientific Solutions password',
+                password_reset_email(user.full_name, reset_url),
                 f'Use this link to reset your password. It expires in 1 hour:\n\n{reset_url}',
             )
         except Exception:
@@ -225,9 +209,10 @@ def resend_verification():
         ))
         db.session.commit()
         try:
-            _send_email(
+            send_email(
                 user.email,
                 'Your new Surgical & Scientific Solutions verification code',
+                verification_email(user.full_name, code),
                 f'Your new verification code is {code}. It expires in 10 minutes.',
             )
         except Exception:

@@ -183,6 +183,7 @@ export function ProductsManagement() {
       setEditingId(null);
       resetForm();
       clearSelectedImages();
+      setExistingImages([]);
       fetchData();
     } catch (error) {
       setUploadingImages(false);
@@ -190,30 +191,39 @@ export function ProductsManagement() {
     }
   };
 
-  const handleEdit = (product) => {
+  const handleEdit = async (product) => {
+    let fullProduct = product;
+    try {
+      const response = await productsAPI.get(product.id);
+      if (response?.data) {
+        fullProduct = response.data;
+      }
+    } catch {
+      // Fall back to the list-row product if the detail fetch fails
+    }
     setFormData({
-      name: product.name,
-      slug: product.slug,
-      category_id: product.category_id || categories.find((category) => category.slug === product.category)?.id || '',
-      supplier_id: product.supplier?.id || '',
-      subcategory: product.subcategory || '',
-      supplier_sku: product.supplier_sku || '',
-      short_description: product.short_description || '',
-      full_description: product.full_description || '',
-      pricing_type: product.pricing_type || 'fixed',
-      base_price: product.base_price || '',
-      moq_enabled: product.moq_enabled || false,
-      moq_quantity: Number.isFinite(Number(product.moq_quantity)) ? Number(product.moq_quantity) : 1,
-      stock_quantity: Number.isFinite(Number(product.stock_quantity)) ? Number(product.stock_quantity) : 0,
-      availability: product.availability || 'In Stock',
-      featured: product.featured || false,
-      active: product.active !== false,
-      attributes: product.attributes || [],
-      pricing_tiers: product.pricing_tiers || [],
+      name: fullProduct.name,
+      slug: fullProduct.slug,
+      category_id: fullProduct.category_id || categories.find((category) => category.slug === fullProduct.category)?.id || '',
+      supplier_id: fullProduct.supplier?.id || '',
+      subcategory: fullProduct.subcategory || '',
+      supplier_sku: fullProduct.supplier_sku || '',
+      short_description: fullProduct.short_description || '',
+      full_description: fullProduct.full_description || '',
+      pricing_type: fullProduct.pricing_type || 'fixed',
+      base_price: fullProduct.base_price || '',
+      moq_enabled: fullProduct.moq_enabled || false,
+      moq_quantity: Number.isFinite(Number(fullProduct.moq_quantity)) ? Number(fullProduct.moq_quantity) : 1,
+      stock_quantity: Number.isFinite(Number(fullProduct.stock_quantity)) ? Number(fullProduct.stock_quantity) : 0,
+      availability: fullProduct.availability || 'In Stock',
+      featured: fullProduct.featured || false,
+      active: fullProduct.active !== false,
+      attributes: fullProduct.attributes || [],
+      pricing_tiers: fullProduct.pricing_tiers || [],
     });
-    setEditingId(product.id);
-    setExistingImages(product.images || []);
+    setEditingId(fullProduct.id);
     clearSelectedImages();
+    setExistingImages(fullProduct.images || []);
     setShowForm(true);
   };
 
@@ -246,7 +256,6 @@ export function ProductsManagement() {
     imagePreviews.forEach((preview) => URL.revokeObjectURL(preview));
     setSelectedImages([]);
     setImagePreviews([]);
-    setExistingImages([]);
   };
 
   const handleDeleteExistingImage = async (imageId) => {
@@ -330,6 +339,7 @@ export function ProductsManagement() {
               setShowForm(true);
               setEditingId(null);
               clearSelectedImages();
+              setExistingImages([]);
               resetForm();
             }}
             className="w-full bg-primary text-primary-foreground hover:bg-primary/90 sm:ml-4 sm:w-auto"
@@ -407,6 +417,7 @@ export function ProductsManagement() {
             setShowForm(false);
             setEditingId(null);
             clearSelectedImages();
+            setExistingImages([]);
             resetForm();
           }}
           suppliers={suppliers}

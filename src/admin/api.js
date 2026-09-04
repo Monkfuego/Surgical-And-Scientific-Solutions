@@ -460,6 +460,37 @@ export const productsAPI = {
     }),
 };
 
+export const enquiriesAPI = {
+  submit: (data) =>
+    apiFetch('/enquiries', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+
+  getAll: (filters = {}) => {
+    const params = new URLSearchParams({
+      page: String(filters.page || 1),
+      limit: String(filters.limit || 20),
+      ...(filters.status && { status: filters.status }),
+    });
+    return apiFetch(`/enquiries?${params.toString()}`);
+  },
+
+  get: (id) => apiFetch(`/enquiries/${id}`),
+
+  updateStatus: (id, status) =>
+    apiFetch(`/enquiries/${id}/status`, {
+      method: 'PUT',
+      body: JSON.stringify({ status }),
+    }),
+
+  reply: (id, message) =>
+    apiFetch(`/enquiries/${id}/reply`, {
+      method: 'POST',
+      body: JSON.stringify({ message }),
+    }),
+};
+
 export const publicProductsAPI = {
   getAll: (filters = {}) => {
     const params = new URLSearchParams({

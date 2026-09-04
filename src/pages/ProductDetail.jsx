@@ -3,7 +3,7 @@ import { useParams, Link } from "react-router-dom";
 import { ArrowRight, Check, Loader2, Package, ShoppingCart } from "lucide-react";
 import { getCategory } from "@/lib/categories";
 import { categoryImage } from "@/lib/categoryImages";
-import { Image } from "@/components/ui/image";
+import ProductGallery from "@/components/ProductGallery";
 import Breadcrumbs from "@/components/Breadcrumbs";
 import ProductCard from "@/components/ProductCard";
 import EnquiryForm from "@/components/EnquiryForm";
@@ -41,7 +41,11 @@ export default function ProductDetail() {
   }
 
   const cat = getCategory(product.category);
-  const img = product.image || categoryImage(product.category);
+  const galleryImages = (
+    product.images?.map((item) => item.image_url || item.url).filter(Boolean)
+  ) || [];
+  const img = galleryImages[0] || product.image || categoryImage(product.category);
+  if (!galleryImages.length) galleryImages.push(img);
   const related = products.filter((p) => p.category === product.category && p.id !== product.id).slice(0, 4);
   const isSterilizable = ["surgical-instruments", "sterilization", "hospital-essentials"].includes(product.category);
 
@@ -70,22 +74,18 @@ export default function ProductDetail() {
 
       <div className="mx-auto max-w-7xl px-6 py-10 grid lg:grid-cols-12 gap-10">
         <div className="lg:col-span-7">
-          <div className="relative aspect-[4/3] rounded-xl overflow-hidden border border-border bg-muted">
-            <Image src={img} alt={product.name} className="h-full w-full" fittingType="fill" />
-            {product.availability === "In Stock" && (
-              <span className="absolute top-4 left-4 flex items-center gap-1.5 label-caps bg-primary/90 text-primary-foreground px-2.5 py-1.5 rounded">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                In Stock
-              </span>
-            )}
-          </div>
-          <div className="mt-3 grid grid-cols-4 gap-3">
-            {[0, 1, 2, 3].map((i) => (
-              <div key={i} className="aspect-square rounded-md overflow-hidden border border-border bg-muted opacity-60">
-                <Image src={img} alt="" className="h-full w-full" fittingType="fill" />
-              </div>
-            ))}
-          </div>
+          <ProductGallery
+            images={galleryImages}
+            alt={product.name}
+            badge={
+              product.availability === "In Stock" ? (
+                <span className="absolute top-4 left-4 flex items-center gap-1.5 label-caps bg-primary/90 text-primary-foreground px-2.5 py-1.5 rounded">
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                  In Stock
+                </span>
+              ) : null
+            }
+          />
         </div>
 
         <div className="lg:col-span-5">

@@ -1,19 +1,20 @@
 import React, { useState, useEffect } from 'react';
-import { productsAPI, suppliersAPI, categoriesAPI } from './api';
+import { productsAPI, suppliersAPI, categoriesAPI, enquiriesAPI } from './api';
 import { Package, Users, MessageSquare, TrendingUp, ShoppingCart, IndianRupee } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
 export function Dashboard() {
-  const [stats, setStats] = useState({ totalProducts: 0, totalSuppliers: 0, totalCategories: 0, activeCarts: 0, cartValue: 0, cartItems: 0 });
+  const [stats, setStats] = useState({ totalProducts: 0, totalSuppliers: 0, totalCategories: 0, newEnquiries: 0, activeCarts: 0, cartValue: 0, cartItems: 0 });
   const [activeCarts, setActiveCarts] = useState([]);
 
   useEffect(() => {
     const fetchStats = async () => {
       try {
-        const [products, suppliers, categories] = await Promise.all([
+        const [products, suppliers, categories, enquiries] = await Promise.all([
           productsAPI.getAll({ limit: 1 }),
           suppliersAPI.getAll(1, 1),
           categoriesAPI.getAll(),
+          enquiriesAPI.getAll({ status: 'submitted', limit: 1 }).catch(() => null),
         ]);
 
         setStats((current) => ({
@@ -21,6 +22,7 @@ export function Dashboard() {
           totalProducts:           products?.data?.pagination?.total || 0,
           totalSuppliers:           suppliers?.data?.pagination?.total || 0,
           totalCategories:           Array.isArray(categories?.data) ? categories.data.length : 0,
+          newEnquiries:           enquiries?.data?.pagination?.total || 0,
         }));
       } catch (error) {
         console.error('Failed to fetch stats:', error);
@@ -59,6 +61,7 @@ export function Dashboard() {
     { title: 'Total Products', value: stats.totalProducts, icon: Package, color: 'blue' },
     { title: 'Total Suppliers', value: stats.totalSuppliers, icon: TrendingUp, color: 'green' },
     { title: 'Total Categories', value: stats.totalCategories, icon: Users, color: 'purple' },
+    { title: 'New Enquiries', value: stats.newEnquiries, icon: MessageSquare, color: 'gold' },
     { title: 'Active Carts', value: stats.activeCarts, icon: ShoppingCart, color: 'green' },
     { title: 'Cart Value', value: `₹${stats.cartValue.toLocaleString('en-IN')}`, icon: IndianRupee, color: 'gold' },
     { title: 'Items In Carts', value: stats.cartItems, icon: TrendingUp, color: 'purple' },
@@ -106,6 +109,11 @@ export function Dashboard() {
             <ShoppingCart className="mx-auto mb-2 text-primary" size={24} />
             <p className="font-semibold text-primary">View Active Carts</p>
             <p className="mt-1 text-sm text-muted-foreground">Open customer selections and contact them</p>
+          </Link>
+          <Link to="/admin/enquiries" className="rounded-lg border border-primary/15 bg-primary/5 p-4 text-center transition hover:shadow-md">
+            <MessageSquare className="mx-auto mb-2 text-primary" size={24} />
+            <p className="font-semibold text-primary">Live Enquiries</p>
+            <p className="mt-1 text-sm text-muted-foreground">Review and reply to customer enquiries</p>
           </Link>
         </div>
       </div>

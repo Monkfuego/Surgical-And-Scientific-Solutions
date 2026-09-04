@@ -20,7 +20,7 @@ import Register from '@/pages/Register';
 import ForgotPassword from '@/pages/ForgotPasssword';
 import ResetPassword from '@/pages/ResetPassword';
 import Cart from '@/pages/Cart';
-import { AdminLayout, Dashboard, SuppliersManagement, ProductsManagement, HeroManagement, CartsManagement, CategoriesManagement } from '@/admin';
+import { AdminLayout, Dashboard, SuppliersManagement, ProductsManagement, HeroManagement, CartsManagement, CategoriesManagement, EnquiriesManagement } from '@/admin';
 
 const AuthenticatedApp = () => {
   const { isLoadingAuth, isLoadingPublicSettings, authError, navigateToLogin, user } = useAuth();
@@ -54,6 +54,7 @@ const AuthenticatedApp = () => {
           <Route path="/admin/categories" element={<CategoriesManagement />} />
           <Route path="/admin/hero" element={<HeroManagement />} />
           <Route path="/admin/carts" element={<CartsManagement />} />
+          <Route path="/admin/enquiries" element={<EnquiriesManagement />} />
         </Route>
       )}
       {!isAdmin && <Route path="/admin/*" element={<Navigate to="/login?returnTo=/admin" replace />} />}
