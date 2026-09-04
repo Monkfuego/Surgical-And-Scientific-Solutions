@@ -30,7 +30,7 @@ export function AdminLayout() {
       {navItems.map((item) => {
         const Icon = item.icon;
         return (
-          <Link key={item.path} to={item.path} onClick={() => setMobileOpen(false)} className={`group flex items-center gap-3 px-4 py-3 rounded-lg transition-all duration-200 hover:translate-x-1 ${isActive(item.path) ? 'bg-accent/15 text-primary border-l-4 border-accent shadow-sm' : 'text-foreground/70 hover:bg-muted hover:text-primary'}`}>
+          <Link key={item.path} to={item.path} onClick={() => setMobileOpen(false)} className={`flex items-center gap-3 px-4 py-3 rounded-lg transition-colors ${isActive(item.path) ? 'bg-accent/15 text-primary border-l-4 border-accent' : 'text-foreground/70 hover:bg-muted hover:text-primary'}`}>
             <Icon size={19} />
             <span className="font-medium">{item.label}</span>
           </Link>
@@ -42,7 +42,7 @@ export function AdminLayout() {
   return (
     <div className="min-h-screen bg-background text-foreground lg:flex">
       <div className={`fixed inset-0 z-40 bg-primary/30 backdrop-blur-sm transition-opacity lg:hidden ${mobileOpen ? 'opacity-100' : 'pointer-events-none opacity-0'}`} onClick={() => setMobileOpen(false)} />
-      <aside className={`fixed inset-y-0 left-0 z-50 flex w-72 flex-col border-r border-border bg-card shadow-xl transition-transform lg:static lg:z-auto lg:w-64 lg:translate-x-0 lg:shadow-none ${mobileOpen ? 'translate-x-0' : '-translate-x-full'}`}>
+      <aside className={`fixed inset-y-0 left-0 z-50 flex w-72 flex-col border-r border-border bg-card shadow-xl transition-transform lg:sticky lg:top-0 lg:h-screen lg:z-auto lg:w-64 lg:translate-x-0 lg:shadow-none ${mobileOpen ? 'translate-x-0' : '-translate-x-full'}`}>
         <div className="flex items-start justify-between border-b border-border p-5">
           <div>
             <h1 className="font-display text-xl font-bold text-primary">Admin Panel</h1>
