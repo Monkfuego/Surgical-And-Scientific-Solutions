@@ -2,7 +2,7 @@
 
 E-commerce platform for medical, surgical, and laboratory supplies — React/Vite storefront with a Flask REST API, PostgreSQL (Supabase), and Cloudinary media storage. Deployed on Vercel.
 
-**Live site:** https://surgical-and-scientific-solutions-r.vercel.app
+**Live site:** https://surgical-and-scientific-solutions-r.vercel.app 
 
 ## Tech Stack 
 
