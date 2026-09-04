@@ -107,12 +107,6 @@ export default function Home() {
         </div>
       </section>
 
-      {suppliers.length > 0 && <Section eyebrow="Our Network" title="Brands & suppliers">
-        <div className="grid grid-cols-2 divide-x divide-y divide-border border-y border-border sm:grid-cols-3 lg:grid-cols-6 lg:divide-y-0">
-          {suppliers.map((supplier) => <Link key={supplier.id} to={`/products?supplier=${supplier.id}`} className="px-4 py-4 text-center font-display text-sm font-semibold text-primary transition-colors hover:text-accent">{supplier.name || supplier.company}</Link>)}
-        </div>
-      </Section>}
-
       {/* FEATURED PRODUCTS */}
       <Section eyebrow="Our Product Range" title="Featured products" link={{ to: "/products", label: "View all products" }}>
         {isLoading ? (
@@ -127,6 +121,12 @@ export default function Home() {
           </div>
         )}
       </Section>
+
+      {suppliers.length > 0 && <Section eyebrow="Our Network" title="Brands & suppliers">
+        <div className="grid grid-cols-2 divide-x divide-y divide-border border-y border-border sm:grid-cols-3 lg:grid-cols-6 lg:divide-y-0">
+          {suppliers.map((supplier) => <Link key={supplier.id} to={`/products?supplier=${supplier.id}`} className="px-4 py-4 text-center font-display text-sm font-semibold text-primary transition-colors hover:text-accent">{supplier.name || supplier.company}</Link>)}
+        </div>
+      </Section>}
 
       {/* WHAT WE SUPPLY — animated horizontal category list */}
       <Section eyebrow="What We Supply" title="A complete healthcare supply range">
