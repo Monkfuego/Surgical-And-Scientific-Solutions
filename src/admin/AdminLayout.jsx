@@ -26,7 +26,7 @@ export function AdminLayout() {
   const isActive = (path) => path === '/admin' ? location.pathname === path : location.pathname.startsWith(path);
 
   const navigation = (
-    <nav className="min-h-0 flex-1 overflow-y-auto p-3 space-y-1">
+    <nav className="p-3 space-y-1">
       {navItems.map((item) => {
         const Icon = item.icon;
         return (
@@ -51,7 +51,7 @@ export function AdminLayout() {
           <button onClick={() => setMobileOpen(false)} className="rounded-md p-2 text-muted-foreground hover:bg-muted lg:hidden" aria-label="Close admin menu"><X size={18} /></button>
         </div>
         {navigation}
-        <div className="sticky bottom-0 mt-auto border-t border-border bg-card p-4">
+        <div className="mt-auto border-t border-border bg-card p-4">
           <Link to="/" onClick={() => setMobileOpen(false)} className="mb-2 flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm text-muted-foreground hover:bg-muted hover:text-primary"><ArrowLeft size={16} /> View website</Link>
           <Button onClick={handleLogout} variant="outline" className="w-full flex items-center justify-center gap-2 border-border text-primary hover:bg-muted">
             <LogOut size={18} />
