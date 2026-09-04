@@ -80,17 +80,17 @@ const AuthenticatedApp = () => {
 
 function App() {
   return (
-    <AuthProvider>
-      <CartProvider>
-        <QueryClientProvider client={queryClientInstance}>
-          <Router>
+    <Router>
+      <AuthProvider>
+        <CartProvider>
+          <QueryClientProvider client={queryClientInstance}>
             <ScrollToTop />
             <AuthenticatedApp />
-          </Router>
-          <Toaster />
-        </QueryClientProvider>
-      </CartProvider>
-    </AuthProvider>
+            <Toaster />
+          </QueryClientProvider>
+        </CartProvider>
+      </AuthProvider>
+    </Router>
   )
 }
 

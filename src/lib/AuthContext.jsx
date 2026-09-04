@@ -1,4 +1,5 @@
 import { createContext, useContext, useCallback, useMemo, useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
 import { authAPI } from "@/admin/api";
 
 const AuthContext = createContext(null);
@@ -58,6 +59,7 @@ const defaultAuthState = {
 };
 
 export function AuthProvider({ children }) {
+  const navigate = useNavigate();
   const [user, setUser] = useState(() => getSessionUser());
   const [authChecked, setAuthChecked] = useState(false);
   const [isLoadingAuth, setIsLoadingAuth] = useState(true);
@@ -95,10 +97,8 @@ export function AuthProvider({ children }) {
   }, [checkUserAuth]);
 
   const navigateToLogin = useCallback(() => {
-    if (typeof window !== "undefined") {
-      window.location.href = "/login";
-    }
-  }, []);
+    navigate("/login");
+  }, [navigate]);
 
   const logout = useCallback(() => {
     localStorage.removeItem(SESSION_KEY);
@@ -106,10 +106,8 @@ export function AuthProvider({ children }) {
     setUser(null);
     setAuthChecked(true);
     setIsLoadingAuth(false);
-    if (typeof window !== "undefined") {
-      window.location.href = "/login";
-    }
-  }, []);
+    navigate("/login");
+  }, [navigate]);
 
   const value = useMemo(() => {
     const isAuthenticated = Boolean(user);
