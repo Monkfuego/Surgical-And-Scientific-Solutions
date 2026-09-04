@@ -99,6 +99,8 @@ For persistent email conversations, configure:
 
 - `INBOUND_REPLY_EMAIL` - the mailbox/address configured with your inbound email provider
 - `INBOUND_EMAIL_WEBHOOK_SECRET` - secret required by `POST /api/v1/enquiries/inbound`
+- `MAIL_INBOX_SYNC` - set to `true` (default) to import Gmail/IMAP replies whenever the admin opens the enquiry inbox
+- `MAIL_IMAP_SERVER` / `MAIL_IMAP_PORT` - optional IMAP server settings; defaults to `imap.gmail.com` / `993`
 
 The customer-facing reply emails include `[Enquiry <ticket-id>]` in the subject and
 set `Reply-To` to `INBOUND_REPLY_EMAIL`. Configure the mailbox/provider to forward
@@ -118,6 +120,12 @@ incoming messages to the inbound endpoint using this JSON shape:
 The webhook secret must be sent as the `X-Inbound-Email-Secret` header. Inbound
 messages are rejected if the sender email does not match the ticket customer, and
 duplicate provider message IDs are ignored.
+
+When `MAIL_USERNAME` and `MAIL_PASSWORD` are configured, the admin enquiry list
+also synchronizes the last 50 messages from the IMAP inbox. Gmail users must
+enable IMAP and use an app password. This fallback means a separate inbound
+provider is not required for Gmail, although the webhook remains available for
+real-time provider integrations.
 
 Uploaded product images are stored in Cloudinary under `sss/products`; do not
 rely on the local `backend/uploads` directory in production.

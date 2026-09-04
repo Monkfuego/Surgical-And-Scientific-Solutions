@@ -19,7 +19,7 @@ export default function ProductCard({ product }) {
       name: product.name,
       slug: product.slug,
       category: product.category,
-      image: product.image || "",
+      image: product.image || product.images?.[0]?.image_url || "",
       price: Number(product.base_price || product.price || 0),
       mrp: Number(product.base_price || product.price || 0),
       quantity: 1,

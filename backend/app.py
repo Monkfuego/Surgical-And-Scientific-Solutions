@@ -149,6 +149,9 @@ def create_app(config_name=None):
         if 'replied_at' not in enquiry_columns:
             db.session.execute(db.text('ALTER TABLE enquiries ADD COLUMN replied_at TIMESTAMP'))
             db.session.commit()
+        if 'cart_items' not in enquiry_columns:
+            db.session.execute(db.text('ALTER TABLE enquiries ADD COLUMN cart_items JSON'))
+            db.session.commit()
         db.create_all()
         configured_admins = os.getenv('ADMIN_USERS_JSON', '')
         if configured_admins:

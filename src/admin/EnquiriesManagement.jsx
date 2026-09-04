@@ -201,6 +201,23 @@ export function EnquiriesManagement() {
                   <Detail label="Quantity" value={selected.quantity} />
                 </dl>
 
+                {selected.cart_items?.length > 0 && (
+                  <div className="mt-4 rounded-md border border-accent/30 bg-accent/5 p-4">
+                    <p className="label-caps text-primary">Products requested for quote</p>
+                    <div className="mt-3 space-y-2">
+                      {selected.cart_items.map((item) => (
+                        <div key={`${item.product_id}-${item.name}`} className="flex items-center gap-3">
+                          {item.image ? <img src={item.image} alt="" className="h-12 w-12 rounded object-cover" /> : <div className="h-12 w-12 rounded bg-muted" />}
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate text-sm font-semibold text-primary">{item.name}</p>
+                            <p className="text-xs text-muted-foreground">Quantity: {item.quantity}</p>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
                 <div className="mt-4 space-y-3">
                   <p className="label-caps text-muted-foreground">Conversation</p>
                   {(selected.messages || []).map((message) => (

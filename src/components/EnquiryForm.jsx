@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { Send, CheckCircle2, Loader2 } from "lucide-react";
 import { enquiriesAPI } from "../admin/api";
 
-export default function EnquiryForm({ product, source, compact }) {
+export default function EnquiryForm({ product, source, compact, cartItems = [] }) {
   const [form, setForm] = useState({
     name: "",
     organization: "",
@@ -36,6 +36,13 @@ export default function EnquiryForm({ product, source, compact }) {
         quantity: form.quantity.trim() || undefined,
         message: form.message.trim() || undefined,
         source: source || "contact",
+        cart_items: cartItems.map((item) => ({
+          productId: item.productId,
+          name: item.name,
+          quantity: item.quantity,
+          image: item.image,
+          price: item.price,
+        })),
       });
       setStatus("success");
       setForm({

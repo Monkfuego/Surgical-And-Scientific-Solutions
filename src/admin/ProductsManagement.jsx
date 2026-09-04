@@ -1,8 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { MEDIA_BASE_URL, productsAPI, suppliersAPI, categoriesAPI } from './api';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
-import { Trash2, Edit2, Plus, X, Upload } from 'lucide-react';
+import { Trash2, Edit2, Plus, X, Upload, Package, AlertTriangle, Eye, Image as ImageIcon } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 
 const AVAILABILITY_OPTIONS = ['In Stock', 'Out of Stock', 'Limited'];
@@ -117,6 +117,13 @@ export function ProductsManagement() {
   useEffect(() => {
     fetchData();
   }, [page, search, filters]);
+
+  const productStats = useMemo(() => ({
+    total: products.length,
+    active: products.filter((product) => product.active).length,
+    lowStock: products.filter((product) => Number(product.stock_quantity || 0) > 0 && Number(product.stock_quantity || 0) < 10).length,
+    outOfStock: products.filter((product) => product.availability === 'Out of Stock' || Number(product.stock_quantity || 0) === 0).length,
+  }), [products]);
 
   const handleAddAttribute = () => {
     if (newAttribute.name && newAttribute.value) {
@@ -334,6 +341,13 @@ export function ProductsManagement() {
               }}
             />
           </div>
+
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <MetricCard icon={Package} label="Products shown" value={productStats.total} tone="primary" />
+            <MetricCard icon={Eye} label="Active listings" value={productStats.active} tone="emerald" />
+            <MetricCard icon={AlertTriangle} label="Low stock" value={productStats.lowStock} tone="amber" />
+            <MetricCard icon={Package} label="Needs attention" value={productStats.outOfStock} tone="rose" />
+          </div>
           <Button
             onClick={() => {
               setShowForm(true);
@@ -450,11 +464,11 @@ export function ProductsManagement() {
           <table className="w-full text-sm">
             <thead className="border-b border-border bg-secondary/60">
               <tr>
-                <th className="px-4 py-3 text-left">Name</th>
+                <th className="px-4 py-3 text-left">Product</th>
                 <th className="px-4 py-3 text-left">Category</th>
                 <th className="px-4 py-3 text-left">Supplier</th>
                 <th className="px-4 py-3 text-left">Price</th>
-                <th className="px-4 py-3 text-left">Stock</th>
+                <th className="px-4 py-3 text-left">Inventory</th>
                 <th className="px-4 py-3 text-left">Status</th>
                 <th className="px-4 py-3 text-left">Actions</th>
               </tr>
@@ -462,15 +476,24 @@ export function ProductsManagement() {
             <tbody>
               {products.map((product) => (
                 <tr key={product.id} className="border-b border-border hover:bg-muted/50">
-                  <td className="px-4 py-3 font-medium">{product.name}</td>
-                  <td className="px-4 py-3">{product.category_name}</td>
-                  <td className="px-4 py-3">{product.supplier?.name || '-'}</td>
+                  <td className="px-4 py-3">
+                    <div className="flex min-w-[220px] items-center gap-3">
+                      {product.image || product.images?.[0]?.image_url ? (
+                        <img src={product.image || product.images[0].image_url} alt="" className="h-12 w-12 rounded-lg border border-border object-cover" />
+                      ) : (
+                        <div className="grid h-12 w-12 place-items-center rounded-lg border border-dashed border-border bg-muted text-muted-foreground"><ImageIcon size={18} /></div>
+                      )}
+                      <div className="min-w-0"><p className="truncate font-semibold text-primary">{product.name}</p><p className="truncate text-xs text-muted-foreground">{product.supplier_sku || 'No SKU'}</p></div>
+                    </div>
+                  </td>
+                  <td className="px-4 py-3 text-muted-foreground">{product.category_name || product.category || '-'}</td>
+                  <td className="px-4 py-3 text-muted-foreground">{product.supplier?.name || '-'}</td>
                   <td className="px-4 py-3">
                     {product.pricing_type === 'fixed'
                       ? `₹${product.base_price}`
                       : 'Tiered'}
                   </td>
-                  <td className="px-4 py-3">{product.stock_quantity}</td>
+                  <td className="px-4 py-3"><span className={Number(product.stock_quantity || 0) < 10 ? 'font-semibold text-rose-700' : 'text-foreground'}>{product.stock_quantity}</span><span className="ml-1 text-xs text-muted-foreground">units</span></td>
                   <td className="px-4 py-3">
                     <span className={`px-2 py-1 rounded text-xs font-medium ${
                       product.active ? 'bg-green-100 text-green-800' : 'bg-primary/10 text-primary'
@@ -479,13 +502,13 @@ export function ProductsManagement() {
                     </span>
                   </td>
                   <td className="px-4 py-3 flex gap-2">
-                    <button
+                    <button title="Edit product"
                       onClick={() => handleEdit(product)}
                       className="text-primary hover:text-accent"
                     >
                       <Edit2 size={16} />
                     </button>
-                    <button
+                    <button title="Delete product"
                       onClick={() => handleDelete(product.id)}
                       className="text-primary hover:text-primary/75"
                     >
@@ -519,6 +542,21 @@ export function ProductsManagement() {
           </Button>
         </div>
       )}
+    </div>
+  );
+}
+
+function MetricCard({ icon: Icon, label, value, tone }) {
+  const tones = {
+    primary: 'bg-primary/10 text-primary',
+    emerald: 'bg-emerald-100 text-emerald-700',
+    amber: 'bg-amber-100 text-amber-700',
+    rose: 'bg-rose-100 text-rose-700',
+  };
+  return (
+    <div className="flex items-center gap-3 rounded-xl border border-border bg-card p-4 shadow-sm">
+      <div className={`grid h-10 w-10 place-items-center rounded-lg ${tones[tone] || tones.primary}`}><Icon size={19} /></div>
+      <div><p className="text-xs font-medium text-muted-foreground">{label}</p><p className="mt-0.5 text-xl font-bold text-primary">{value}</p></div>
     </div>
   );
 }

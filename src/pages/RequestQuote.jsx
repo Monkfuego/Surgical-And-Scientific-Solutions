@@ -3,8 +3,11 @@ import { Link } from "react-router-dom";
 import { FileText } from "lucide-react";
 import Breadcrumbs from "@/components/Breadcrumbs";
 import EnquiryForm from "@/components/EnquiryForm";
+import { useCart } from "@/lib/cartContext";
 
 export default function RequestQuote() {
+  const { buyItems, quoteItems } = useCart();
+  const cartItems = [...buyItems, ...quoteItems];
   return (
     <div>
       <div className="border-b border-border bg-secondary/40">
@@ -44,7 +47,7 @@ export default function RequestQuote() {
         {/* Form */}
         <div className="lg:col-span-8">
           <div className="rounded-xl border border-border bg-card p-6 sm:p-8">
-            <EnquiryForm source="request-quote" />
+            <EnquiryForm source="request-quote" cartItems={cartItems} />
           </div>
         </div>
       </div>

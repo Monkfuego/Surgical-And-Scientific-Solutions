@@ -242,6 +242,7 @@ class Enquiry(db.Model):
     status = db.Column(db.String(50), default='submitted', index=True)  # submitted, in_review, replied, closed
     reply_message = db.Column(db.Text)
     replied_at = db.Column(db.DateTime)
+    cart_items = db.Column(db.JSON, default=list)
     
     created_at = db.Column(db.DateTime, default=datetime.utcnow, index=True)
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
@@ -268,6 +269,7 @@ class Enquiry(db.Model):
             'status': self.status,
             'reply_message': self.reply_message,
             'replied_at': self.replied_at.isoformat() if self.replied_at else None,
+            'cart_items': self.cart_items or [],
             'messages': [message.to_dict() for message in self.messages],
             'submitted_at': self.created_at.isoformat(),
             'updated_at': self.updated_at.isoformat()

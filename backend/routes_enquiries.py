@@ -2,6 +2,9 @@
 Enquiries API routes
 """
 from datetime import datetime
+from email import message_from_bytes
+from email.utils import parseaddr
+import imaplib
 import os
 from flask import Blueprint, request, current_app
 from flask_jwt_extended import get_jwt_identity
@@ -28,6 +31,72 @@ def _notification_recipients():
     return recipients or DEFAULT_NOTIFICATION_RECIPIENTS
 
 
+def _email_body(message):
+    if message.is_multipart():
+        for part in message.walk():
+            if part.get_content_type() == 'text/plain' and 'attachment' not in str(part.get('Content-Disposition', '')).lower():
+                return part.get_payload(decode=True).decode(part.get_content_charset() or 'utf-8', errors='replace').strip()
+    payload = message.get_payload(decode=True)
+    return (payload or b'').decode(message.get_content_charset() or 'utf-8', errors='replace').strip()
+
+
+def _sync_mailbox():
+    """Import customer replies from the configured Gmail/IMAP inbox."""
+    if os.getenv('MAIL_INBOX_SYNC', 'true').lower() != 'true':
+        return
+    username = os.getenv('MAIL_USERNAME')
+    password = os.getenv('MAIL_PASSWORD')
+    if not username or not password:
+        return
+
+    mailbox = imaplib.IMAP4_SSL(
+        os.getenv('MAIL_IMAP_SERVER', 'imap.gmail.com'),
+        int(os.getenv('MAIL_IMAP_PORT', '993')),
+        timeout=10,
+    )
+    try:
+        mailbox.login(username, password)
+        mailbox.select(os.getenv('MAIL_INBOX_FOLDER', 'INBOX'), readonly=True)
+        status, result = mailbox.search(None, 'ALL')
+        if status != 'OK':
+            return
+        for message_number in result[0].split()[-50:]:
+            status, fetched = mailbox.fetch(message_number, '(RFC822)')
+            if status != 'OK' or not fetched or not isinstance(fetched[0], tuple):
+                continue
+            parsed = message_from_bytes(fetched[0][1])
+            external_id = (parsed.get('Message-ID') or '').strip() or None
+            if external_id and EnquiryMessage.query.filter_by(external_message_id=external_id).first():
+                continue
+            sender_name, sender_email = parseaddr(parsed.get('From', ''))
+            sender_email = sender_email.strip().lower()
+            subject = parsed.get('Subject', '')
+            body = _email_body(parsed)
+            marker = '[enquiry '
+            lowered = subject.lower()
+            enquiry_id = ''
+            if marker in lowered:
+                enquiry_id = subject[lowered.index(marker) + len(marker):].split(']', 1)[0].strip()
+            enquiry = Enquiry.query.get(enquiry_id) if enquiry_id else None
+            if not enquiry or sender_email != enquiry.email or not body:
+                continue
+            db.session.add(EnquiryMessage(
+                enquiry_id=enquiry.id,
+                sender_type='customer',
+                sender_name=sender_name or sender_email,
+                sender_email=sender_email,
+                body=body,
+                external_message_id=external_id,
+            ))
+            enquiry.status = 'in_review'
+        db.session.commit()
+    finally:
+        try:
+            mailbox.logout()
+        except imaplib.IMAP4.error:
+            current_app.logger.warning('Could not close inbound mailbox connection')
+
+
 @enquiries_bp.route('', methods=['POST'])
 def submit_enquiry():
     """Submit a new enquiry"""
@@ -50,6 +119,17 @@ def submit_enquiry():
             quantity=data.get('quantity'),
             message=data.get('message'),
             source=data.get('source'),  # contact or request-quote
+            cart_items=[
+                {
+                    'name': str(item.get('name') or 'Product')[:255],
+                    'product_id': str(item.get('productId') or ''),
+                    'quantity': max(1, int(item.get('quantity') or 1)),
+                    'image': str(item.get('image') or '')[:500],
+                    'price': item.get('price'),
+                }
+                for item in (data.get('cart_items') or [])
+                if isinstance(item, dict)
+            ],
             status='submitted'
         )
 
@@ -68,7 +148,7 @@ def submit_enquiry():
             send_email(
                 enquiry.email,
                 f'[Enquiry {enquiry.id}] We received your enquiry - Surgical & Scientific Solutions',
-                enquiry_acknowledgment_email(enquiry.name, enquiry.product, enquiry.id),
+                enquiry_acknowledgment_email(enquiry.name, enquiry.product, enquiry.id, enquiry.cart_items),
                 f'Hello {enquiry.name}, thank you for your enquiry. Your reference is {enquiry.id}. Our team will get back to you shortly.',
                 reply_to=os.getenv('INBOUND_REPLY_EMAIL', os.getenv('MAIL_DEFAULT_SENDER')),
             )
@@ -96,6 +176,10 @@ def submit_enquiry():
 def get_enquiries():
     """Get all enquiries (admin only)"""
     try:
+        try:
+            _sync_mailbox()
+        except (imaplib.IMAP4.error, OSError) as error:
+            current_app.logger.warning('Inbound mailbox sync failed: %s', error)
         status = request.args.get('status')
         page = request.args.get('page', 1, type=int)
         limit = request.args.get('limit', 20, type=int)
@@ -202,9 +286,11 @@ def receive_inbound_message():
 
     data = request.get_json(silent=True) or {}
     subject = str(data.get('subject') or '')
-    body = str(data.get('text') or data.get('body') or '').strip()
-    sender_email = str(data.get('from_email') or data.get('from') or '').strip().lower()
-    sender_name = str(data.get('from_name') or sender_email).strip()
+    body = str(data.get('text') or data.get('body') or data.get('text_body') or '').strip()
+    raw_sender = str(data.get('from_email') or data.get('from') or data.get('sender') or '').strip()
+    parsed_name, parsed_email = parseaddr(raw_sender)
+    sender_email = (parsed_email or raw_sender).strip().lower()
+    sender_name = str(data.get('from_name') or parsed_name or sender_email).strip()
     external_id = str(data.get('message_id') or data.get('id') or '').strip() or None
     enquiry_id = str(data.get('enquiry_id') or '').strip()
     if not enquiry_id:
