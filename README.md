@@ -4,7 +4,7 @@ E-commerce platform for medical, surgical, and laboratory supplies — React/Vit
 
 **Live site:** https://surgical-and-scientific-solutions-r.vercel.app
 
-## Tech Stack
+## Tech Stack 
 
 | Layer     | Technology |
 |-----------|------------|
