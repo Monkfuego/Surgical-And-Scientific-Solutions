@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import { Menu, X, Search, ChevronDown, Phone, ShoppingCart, LogIn, UserPlus, LogOut, ShieldCheck } from "lucide-react";
 import { useCategories } from "@/hooks/useCategories";
@@ -12,6 +12,7 @@ export default function Navbar() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [scrolled, setScrolled] = useState(false);
+  const searchRef = useRef(null);
   const { user, isAuthenticated, isAdmin, logout } = useAuth();
   const { buyCount } = useCart();
   const { data: products = [] } = useProducts();
@@ -37,6 +38,15 @@ export default function Navbar() {
     window.addEventListener("scroll", onScroll);
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
+
+  useEffect(() => {
+    if (!searchOpen) return undefined;
+    const onPointer = (event) => { if (!searchRef.current?.contains(event.target)) setSearchOpen(false); };
+    const onKey = (event) => { if (event.key === "Escape") setSearchOpen(false); };
+    document.addEventListener("pointerdown", onPointer);
+    document.addEventListener("keydown", onKey);
+    return () => { document.removeEventListener("pointerdown", onPointer); document.removeEventListener("keydown", onKey); };
+  }, [searchOpen]);
 
   useEffect(() => {
     document.body.style.overflow = mobileOpen ? "hidden" : "";
@@ -76,7 +86,7 @@ export default function Navbar() {
         </div>
       </div>
 
-      <header className={`sticky top-0 z-50 bg-background/95 backdrop-blur-md border-b transition-shadow ${scrolled ? "shadow-sm border-border" : "border-border/60"}`}>
+      <header ref={searchRef} className={`sticky top-0 z-50 bg-background/95 backdrop-blur-md border-b transition-shadow ${scrolled ? "shadow-sm border-border" : "border-border/60"}`}>
         <div className="mx-auto max-w-7xl px-4 sm:px-6">
           <div className="flex h-16 items-center justify-between gap-3">
             <Link to="/" className="flex items-center gap-3 shrink-0">

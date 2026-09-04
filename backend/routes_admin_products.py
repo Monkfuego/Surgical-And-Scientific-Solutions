@@ -154,6 +154,9 @@ def create_product():
             featured=data.get('featured', False),
             active=data.get('active', True),
             attributes=data.get('attributes', [])
+            ,has_variants=data.get('has_variants', False)
+            ,variant_attributes=data.get('variant_attributes', [])
+            ,variants=data.get('variants', [])
         )
         
         db.session.add(product)
@@ -215,6 +218,9 @@ def update_product(product_id):
         
         # Attributes
         product.attributes = data.get('attributes', product.attributes)
+        product.has_variants = data.get('has_variants', product.has_variants)
+        product.variant_attributes = data.get('variant_attributes', product.variant_attributes)
+        product.variants = data.get('variants', product.variants)
         
         # Update pricing tiers if pricing_type is 'tiered'
         if product.pricing_type == 'tiered' and data.get('pricing_tiers'):

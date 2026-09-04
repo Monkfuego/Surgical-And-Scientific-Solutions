@@ -14,6 +14,7 @@ export default function Home() {
   const [heroIndex, setHeroIndex] = React.useState(0);
   const [visibleSupplyItems, setVisibleSupplyItems] = React.useState(() => new Set());
   const featured = products.filter((p) => p.featured).slice(0, 8);
+  const suppliers = [...new Map(products.filter((p) => p.supplier?.id).map((p) => [p.supplier.id, p.supplier])).values()].slice(0, 6);
   const supplyObserver = React.useRef(null);
 
   React.useEffect(() => {
@@ -59,6 +60,7 @@ export default function Home() {
 
   return (
     <div>
+      <div className="pointer-events-none fixed inset-0 -z-10 home-atmosphere" aria-hidden="true" />
       <section className="relative isolate min-h-[620px] overflow-hidden border-b border-border bg-primary text-primary-foreground">
         {heroImages.map((image, index) => (
           <div key={image.id} className={`absolute inset-0 -z-10 transition-opacity duration-1000 ${index === heroIndex ? "opacity-100" : "opacity-0"}`}>
@@ -104,6 +106,12 @@ export default function Home() {
           </div>
         </div>
       </section>
+
+      {suppliers.length > 0 && <Section eyebrow="Our Network" title="Brands & suppliers">
+        <div className="grid grid-cols-2 divide-x divide-y divide-border border-y border-border sm:grid-cols-3 lg:grid-cols-6 lg:divide-y-0">
+          {suppliers.map((supplier) => <Link key={supplier.id} to={`/products?supplier=${supplier.id}`} className="px-4 py-4 text-center font-display text-sm font-semibold text-primary transition-colors hover:text-accent">{supplier.name || supplier.company}</Link>)}
+        </div>
+      </Section>}
 
       {/* FEATURED PRODUCTS */}
       <Section eyebrow="Our Product Range" title="Featured products" link={{ to: "/products", label: "View all products" }}>

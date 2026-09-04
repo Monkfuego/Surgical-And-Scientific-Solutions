@@ -91,6 +91,9 @@ export function ProductsManagement() {
     featured: false,
     active: true,
     attributes: [],
+    has_variants: false,
+    variant_attributes: [],
+    variants: [],
     pricing_tiers: [],
   });
   const [newAttribute, setNewAttribute] = useState({ name: '', value: '' });
@@ -231,6 +234,9 @@ export function ProductsManagement() {
       featured: fullProduct.featured || false,
       active: fullProduct.active !== false,
       attributes: fullProduct.attributes || [],
+      has_variants: Boolean(fullProduct.has_variants),
+      variant_attributes: fullProduct.variant_attributes || [],
+      variants: fullProduct.variants || [],
       pricing_tiers: fullProduct.pricing_tiers || [],
     });
     setEditingId(fullProduct.id);
@@ -325,6 +331,9 @@ export function ProductsManagement() {
       featured: false,
       active: true,
       attributes: [],
+      has_variants: false,
+      variant_attributes: [],
+      variants: [],
       pricing_tiers: [],
     });
   };
@@ -603,6 +612,30 @@ function ProductForm({
   existingImages,
   onDeleteExistingImage,
 }) {
+  const addVariantAttribute = () => setFormData((current) => ({
+    ...current,
+    variant_attributes: [...(current.variant_attributes || []), { name: '', values: [] }],
+  }));
+  const updateVariantAttribute = (index, patch) => setFormData((current) => ({
+    ...current,
+    variant_attributes: current.variant_attributes.map((item, i) => i === index ? { ...item, ...patch } : item),
+  }));
+  const removeVariantAttribute = (index) => setFormData((current) => ({
+    ...current,
+    variant_attributes: current.variant_attributes.filter((_, i) => i !== index),
+  }));
+  const addVariant = () => setFormData((current) => ({
+    ...current,
+    variants: [...(current.variants || []), { sku: '', price: '', stock: 0, availability: 'In Stock', image: '', attributes: {} }],
+  }));
+  const updateVariant = (index, patch) => setFormData((current) => ({
+    ...current,
+    variants: current.variants.map((item, i) => i === index ? { ...item, ...patch } : item),
+  }));
+  const removeVariant = (index) => setFormData((current) => ({
+    ...current,
+    variants: current.variants.filter((_, i) => i !== index),
+  }));
   return (
     <div className="rounded-xl border border-border bg-card p-4 shadow-sm max-h-[80vh] overflow-y-auto sm:p-6">
       <h3 className="text-lg font-bold mb-6">
@@ -891,6 +924,47 @@ function ProductForm({
         </div>
 
         {/* Attributes (Custom Fields) */}
+        <div className="rounded-lg border border-border bg-muted/30 p-4">
+          <label className="flex items-center gap-2 text-sm font-semibold text-primary">
+            <input type="checkbox" checked={formData.has_variants} onChange={(e) => setFormData({ ...formData, has_variants: e.target.checked })} />
+            This product has variants
+          </label>
+          {formData.has_variants && (
+            <div className="mt-4 space-y-4">
+              <div className="flex items-center justify-between"><h4 className="font-semibold">Variant attributes</h4><Button type="button" onClick={addVariantAttribute}>Add attribute</Button></div>
+              {(formData.variant_attributes || []).map((attr, index) => (
+                <div key={index} className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+                  <Input label="Attribute name" value={attr.name} onChange={(e) => updateVariantAttribute(index, { name: e.target.value })} placeholder="Size, Finish, Pack" />
+                  <Input label="Values (comma separated)" value={(attr.values || []).join(', ')} onChange={(e) => updateVariantAttribute(index, { values: e.target.value.split(',').map((v) => v.trim()).filter(Boolean) })} />
+                  <button type="button" onClick={() => removeVariantAttribute(index)} className="mb-0.5 inline-flex h-10 items-center justify-center rounded-md px-3 text-primary hover:bg-muted" aria-label={`Remove ${attr.name || 'variant attribute'}`}>
+                    <Trash2 size={16} />
+                  </button>
+                </div>
+              ))}
+              <div className="flex items-center justify-between"><h4 className="font-semibold">Variant rows</h4><Button type="button" onClick={addVariant}>Add variant</Button></div>
+              {(formData.variants || []).map((variant, index) => (
+                <div key={index} className="rounded border border-border bg-background p-3">
+                  <div className="mb-2 flex justify-end">
+                    <button type="button" onClick={() => removeVariant(index)} className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:text-accent" aria-label={`Remove variant ${index + 1}`}>
+                      <Trash2 size={14} /> Remove
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2 md:grid-cols-5">
+                    <Input label="SKU" value={variant.sku} onChange={(e) => updateVariant(index, { sku: e.target.value })} />
+                    <Input label="Price" type="number" value={variant.price} onChange={(e) => updateVariant(index, { price: e.target.value })} />
+                    <Input label="Stock" type="number" value={variant.stock} onChange={(e) => updateVariant(index, { stock: e.target.value })} />
+                    <FieldLabel htmlFor={`variant-availability-${index}`} label="Availability"><select id={`variant-availability-${index}`} value={variant.availability} onChange={(e) => updateVariant(index, { availability: e.target.value })}><option>In Stock</option><option>Out of Stock</option><option>Limited</option></select></FieldLabel>
+                    <Input label="Image URL (optional)" value={variant.image} onChange={(e) => updateVariant(index, { image: e.target.value })} />
+                  </div>
+                  <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    {(formData.variant_attributes || []).map((attr) => <Input key={attr.name} label={attr.name || 'Attribute'} value={variant.attributes?.[attr.name] || ''} onChange={(e) => updateVariant(index, { attributes: { ...(variant.attributes || {}), [attr.name]: e.target.value } })} />)}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
         <div>
           <h4 className="font-semibold text-gray-900 mb-4">Product Attributes</h4>
           <div className="grid grid-cols-1 gap-2 mb-3 sm:grid-cols-2">

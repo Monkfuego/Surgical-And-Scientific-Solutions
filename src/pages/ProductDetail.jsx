@@ -1,4 +1,4 @@
-import React, { useMemo } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { useParams, Link } from "react-router-dom";
 import { ArrowRight, Check, Loader2, Package, ShoppingCart } from "lucide-react";
 import { getCategory } from "@/lib/categories";
@@ -10,6 +10,17 @@ import EnquiryForm from "@/components/EnquiryForm";
 import { useProducts } from "@/hooks/useProducts";
 import { useCart } from "@/lib/cartContext";
 
+const attributeEntries = (attributes) => {
+  if (Array.isArray(attributes)) {
+    return attributes
+      .map((item) => [String(item?.name || "").toLowerCase(), String(item?.value || "").toLowerCase()])
+      .filter(([name, value]) => name && value);
+  }
+  return Object.entries(attributes || {})
+    .map(([name, value]) => [name.toLowerCase(), String(value).toLowerCase()])
+    .filter(([name, value]) => name && value);
+};
+
 export default function ProductDetail() {
   const { slug } = useParams();
   const { data: products = [], isLoading } = useProducts();
@@ -19,6 +30,10 @@ export default function ProductDetail() {
     () => products.find((p) => p.slug === slug),
     [products, slug]
   );
+  const [selectedVariant, setSelectedVariant] = useState(product?.variants?.[0] || null);
+  useEffect(() => {
+    setSelectedVariant(product?.has_variants ? (product.variants?.[0] || null) : null);
+  }, [product]);
 
   if (isLoading) {
     return (
@@ -44,10 +59,24 @@ export default function ProductDetail() {
   const galleryImages = (
     product.images?.map((item) => item.image_url || item.url).filter(Boolean)
   ) || [];
-  const img = galleryImages[0] || product.image || categoryImage(product.category);
+  const activeImage = selectedVariant?.image || product.image;
+  if (selectedVariant?.image && !galleryImages.includes(selectedVariant.image)) galleryImages.unshift(selectedVariant.image);
+  const img = galleryImages[0] || activeImage || categoryImage(product.category);
   if (!galleryImages.length) galleryImages.push(img);
-  const related = products.filter((p) => p.category === product.category && p.id !== product.id).slice(0, 4);
   const isSterilizable = ["surgical-instruments", "sterilization", "hospital-essentials"].includes(product.category);
+  const productAttributes = new Map(attributeEntries(product.attributes));
+  const related = products
+    .filter((p) => p.id !== product.id)
+    .map((p) => {
+      const matchingAttributes = attributeEntries(p.attributes).filter(([name, value]) => productAttributes.get(name) === value).length;
+      const score = (p.category === product.category ? 4 : 0)
+        + (p.subcategory && p.subcategory === product.subcategory ? 3 : 0)
+        + (p.supplier?.id && p.supplier?.id === product.supplier?.id ? 2 : 0)
+        + matchingAttributes;
+      return { p, score };
+    })
+    .filter(({ score }) => score > 0)
+    .sort((a, b) => b.score - a.score).slice(0, 4).map(({ p }) => p);
 
   const handleAddToCart = () => {
     addBuy({
@@ -55,12 +84,12 @@ export default function ProductDetail() {
       name: product.name,
       slug: product.slug,
       category: product.category,
-      image: product.image || galleryImages[0] || "",
-      price: Number(product.base_price || product.price || 0),
-      mrp: Number(product.base_price || product.price || 0),
+      image: selectedVariant?.image || product.image || galleryImages[0] || "",
+      price: Number(selectedVariant?.price ?? product.base_price ?? product.price ?? 0),
+      mrp: Number(selectedVariant?.price ?? product.base_price ?? product.price ?? 0),
       quantity: 1,
       brand: product.brand || cat?.name || "SSS",
-      variationKey: product.subcategory || "default",
+      variationKey: selectedVariant?.sku || product.subcategory || "default",
     });
   };
 
@@ -78,7 +107,7 @@ export default function ProductDetail() {
             images={galleryImages}
             alt={product.name}
             badge={
-              product.availability === "In Stock" ? (
+              (selectedVariant?.availability || product.availability) === "In Stock" ? (
                 <span className="absolute top-4 left-4 flex items-center gap-1.5 label-caps bg-primary/90 text-primary-foreground px-2.5 py-1.5 rounded">
                   <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
                   In Stock
@@ -93,13 +122,28 @@ export default function ProductDetail() {
           <h1 className="mt-3 font-display font-bold text-3xl text-primary tracking-tight leading-tight">{product.name}</h1>
           {product.subcategory && <p className="mt-2 text-sm text-muted-foreground">{product.subcategory}</p>}
           {product.short_description && <p className="mt-4 text-foreground/80 leading-relaxed">{product.short_description}</p>}
+          {product.has_variants && product.variants?.length > 0 && (
+            <div className="mt-5 rounded-lg border border-border bg-secondary/30 p-4">
+              <p className="label-caps text-muted-foreground">Select variant</p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                {product.variants.map((variant, index) => (
+                  <button type="button" key={variant.sku || index} onClick={() => setSelectedVariant(variant)} className={`rounded-md border px-3 py-2 text-xs ${selectedVariant === variant ? "border-accent bg-accent/10 text-primary" : "border-border bg-background"}`}>
+                    {Object.entries(variant.attributes || {}).map(([key, value]) => `${key}: ${value}`).join(" · ") || variant.sku || `Option ${index + 1}`}
+                  </button>
+                ))}
+              </div>
+              {selectedVariant && <p className="mt-3 text-xs text-muted-foreground">SKU {selectedVariant.sku || "—"} · {selectedVariant.availability || "—"} · {selectedVariant.stock ?? 0} available</p>}
+            </div>
+          )}
 
           <div className="mt-6 rounded-lg border border-border divide-y divide-border">
             <FactRow label="Category" value={cat?.name} />
             {product.subcategory && <FactRow label="Subcategory" value={product.subcategory} />}
             {product.pack_size && <FactRow label="Pack Size" value={product.pack_size} />}
             {product.unit && <FactRow label="Unit" value={product.unit} />}
-            <FactRow label="Availability" value={product.availability} highlight />
+            <FactRow label="SKU" value={selectedVariant?.sku || product.supplier_sku} />
+            <FactRow label="Price" value={(selectedVariant?.price ?? product.base_price) ? `₹${selectedVariant?.price ?? product.base_price}` : "Quote on request"} />
+            <FactRow label="Availability" value={selectedVariant?.availability || product.availability} highlight />
           </div>
 
           <div className="mt-6 flex flex-col sm:flex-row gap-3">
@@ -226,7 +270,7 @@ export default function ProductDetail() {
       {related.length > 0 && (
         <div className="border-t border-border bg-secondary/30">
           <div className="mx-auto max-w-7xl px-6 py-14">
-            <SectionTitle eyebrow="Complementary" title="You May Also Need" />
+            <SectionTitle eyebrow="Similar Products" title="You May Also Need" />
             <div className="mt-6 grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
               {related.map((p) => (
                 <ProductCard key={p.id} product={p} />

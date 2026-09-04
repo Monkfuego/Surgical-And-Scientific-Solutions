@@ -146,6 +146,9 @@ class Product(db.Model):
     # Flexible attributes (JSON for custom fields)
     # Format: [{"name": "Warranty", "value": "2 years"}, {"name": "Material", "value": "Cotton"}]
     attributes = db.Column(db.JSON, default=[])
+    has_variants = db.Column(db.Boolean, default=False, nullable=False)
+    variant_attributes = db.Column(db.JSON, default=[])
+    variants = db.Column(db.JSON, default=[])
     
     # Relationships
     images = db.relationship('ProductImage', backref='product', lazy=True, cascade='all, delete-orphan')
@@ -175,6 +178,9 @@ class Product(db.Model):
             'featured': self.featured,
             'active': self.active,
             'attributes': self.attributes,
+            'has_variants': self.has_variants,
+            'variant_attributes': self.variant_attributes or [],
+            'variants': self.variants or [],
             'created_at': self.created_at.isoformat()
         }
         

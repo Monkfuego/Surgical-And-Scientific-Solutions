@@ -19,11 +19,16 @@ def get_products():
         featured = request.args.get('featured', 'false').lower() == 'true'
         page = request.args.get('page', 1, type=int)
         limit = request.args.get('limit', 20, type=int)
+        supplier = request.args.get('supplier')
+        availability = request.args.get('availability')
+        min_price = request.args.get('min_price', type=float)
+        max_price = request.args.get('max_price', type=float)
+        sort = request.args.get('sort', 'relevance')
         
         cache_key = f"products:{request.query_string.decode('utf-8')}"
         cached = cached_public_response(
             cache_key,
-            lambda: _get_products_payload(category, subcategory, q, featured, page, limit),
+            lambda: _get_products_payload(category, subcategory, q, featured, page, limit, supplier, availability, min_price, max_price, sort),
             ttl_seconds=60,
         )
         return success_response(cached['data'], cached['message'], cache_seconds=60)
@@ -31,7 +36,7 @@ def get_products():
         return error_response(str(e), 500)
 
 
-def _get_products_payload(category, subcategory, q, featured, page, limit):
+def _get_products_payload(category, subcategory, q, featured, page, limit, supplier=None, availability=None, min_price=None, max_price=None, sort='relevance'):
     query = Product.query.options(
         selectinload(Product.category),
         selectinload(Product.supplier),
@@ -50,6 +55,24 @@ def _get_products_payload(category, subcategory, q, featured, page, limit):
     if q:
         query = query.filter(Product.name.ilike(f'%{q}%') |
                              Product.full_description.ilike(f'%{q}%'))
+    if supplier:
+        query = query.filter(Product.supplier_id == supplier)
+    if availability:
+        query = query.filter_by(availability=availability)
+    if min_price is not None:
+        query = query.filter(Product.base_price >= min_price)
+    if max_price is not None:
+        query = query.filter(Product.base_price <= max_price)
+    if sort == 'price_asc':
+        query = query.order_by(Product.base_price.asc())
+    elif sort == 'price_desc':
+        query = query.order_by(Product.base_price.desc())
+    elif sort == 'name_asc':
+        query = query.order_by(Product.name.asc())
+    elif sort == 'name_desc':
+        query = query.order_by(Product.name.desc())
+    elif sort == 'newest':
+        query = query.order_by(Product.created_at.desc())
 
     if featured:
         query = query.filter_by(featured=True)

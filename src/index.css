@@ -167,3 +167,17 @@
 html {
   scroll-behavior: smooth;
 }
+.home-atmosphere {
+  background:
+    radial-gradient(circle at 12% 18%, hsl(var(--accent) / 0.12), transparent 28rem),
+    radial-gradient(circle at 88% 70%, hsl(var(--primary) / 0.06), transparent 30rem);
+  animation: atmosphere-drift 18s ease-in-out infinite alternate;
+}
+@keyframes atmosphere-drift { from { transform: translate3d(-1%, -1%, 0) scale(1); } to { transform: translate3d(1%, 1%, 0) scale(1.04); } }
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .home-atmosphere { animation: none; }
+}
+@media (max-width: 767px) {
+  .home-atmosphere { opacity: .65; }
+}

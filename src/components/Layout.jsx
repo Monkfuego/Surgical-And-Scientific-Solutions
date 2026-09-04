@@ -3,6 +3,8 @@ import { Outlet } from "react-router-dom";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import MobileQuoteBar from "@/components/MobileQuoteBar";
+import BackToTop from "@/components/BackToTop";
+import CookieConsent from "@/components/CookieConsent";
 
 export default function Layout() {
   return (
@@ -13,6 +15,8 @@ export default function Layout() {
       </main>
       <Footer />
       <MobileQuoteBar />
+      <BackToTop />
+      <CookieConsent />
     </div>
   );
 }

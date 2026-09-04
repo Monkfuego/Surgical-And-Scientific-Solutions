@@ -118,6 +118,15 @@ def create_app(config_name=None):
     # Create database tables
     with app.app_context():
         db.create_all()
+        product_columns = {column['name'] for column in sqlalchemy_inspect(db.engine).get_columns('products')}
+        for name, definition in (
+            ('has_variants', 'BOOLEAN DEFAULT FALSE'),
+            ('variant_attributes', 'JSON'),
+            ('variants', 'JSON'),
+        ):
+            if name not in product_columns:
+                db.session.execute(db.text(f'ALTER TABLE products ADD COLUMN {name} {definition}'))
+        db.session.commit()
         default_categories = [
             ('patient-care', 'Patient Assessment & Care'),
             ('tapes-bandages-gauzes', 'Tapes, Bandages & Gauzes'),

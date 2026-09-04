@@ -13,9 +13,13 @@ export default function Products() {
   const q = params.get("q") || "";
   const activeCategory = params.get("category") || "all";
   const activeSub = params.get("sub") || "";
+  const activeSupplier = params.get("supplier") || "";
+  const sort = params.get("sort") || "relevance";
 
   const [search, setSearch] = useState(q);
   const [availability, setAvailability] = useState("all");
+  const [priceMin, setPriceMin] = useState("");
+  const [priceMax, setPriceMax] = useState("");
 
   useEffect(() => setSearch(q), [q]);
 
@@ -35,13 +39,24 @@ export default function Products() {
       if (activeCategory !== "all" && p.category !== activeCategory) return false;
       if (activeSub && p.subcategory !== activeSub) return false;
       if (availability !== "all" && p.availability !== availability) return false;
+      if (activeSupplier && p.supplier?.id !== activeSupplier) return false;
+      const price = Number(p.base_price || p.price || 0);
+      if (priceMin && price < Number(priceMin)) return false;
+      if (priceMax && price > Number(priceMax)) return false;
       if (query) {
         const hay = `${p.name} ${p.subcategory || ""} ${p.category} ${p.short_description || ""}`.toLowerCase();
         if (!hay.includes(query)) return false;
       }
       return true;
+    }).sort((a, b) => {
+      if (sort === "price_asc") return Number(a.base_price || a.price || 0) - Number(b.base_price || b.price || 0);
+      if (sort === "price_desc") return Number(b.base_price || b.price || 0) - Number(a.base_price || a.price || 0);
+      if (sort === "name_asc") return a.name.localeCompare(b.name);
+      if (sort === "name_desc") return b.name.localeCompare(a.name);
+      if (sort === "newest") return String(b.created_at || "").localeCompare(String(a.created_at || ""));
+      return 0;
     });
-  }, [products, activeCategory, activeSub, availability, q]);
+  }, [products, activeCategory, activeSub, activeSupplier, availability, q, priceMin, priceMax, sort]);
 
   const submitSearch = (e) => {
     e.preventDefault();
@@ -51,10 +66,11 @@ export default function Products() {
   const clearAll = () => {
     setParams({}, { replace: true });
     setSearch("");
-    setAvailability("all");
+    setAvailability("all"); setPriceMin(""); setPriceMax("");
   };
 
-  const hasFilters = activeCategory !== "all" || activeSub || q || availability !== "all";
+  const hasFilters = activeCategory !== "all" || activeSub || activeSupplier || q || availability !== "all" || priceMin || priceMax || sort !== "relevance";
+  const suppliers = [...new Map(products.filter((p) => p.supplier?.id).map((p) => [p.supplier.id, p.supplier])).values()];
 
   return (
     <div>
@@ -114,6 +130,7 @@ export default function Products() {
             }}
             options={[{ value: "all", label: "All Categories" }, ...CATEGORIES.map((c) => ({ value: c.slug, label: c.short }))]}
           />
+          <FilterSelect label="Supplier / Brand" value={activeSupplier} onChange={(v) => setParam("supplier", v)} options={[{ value: "", label: "All Suppliers" }, ...suppliers.map((s) => ({ value: s.id, label: s.name || s.company }))]} />
 
           {subcategoryOptions.length > 0 && (
             <FilterSelect
@@ -123,6 +140,13 @@ export default function Products() {
               options={[{ value: "", label: "All Subcategories" }, ...subcategoryOptions.map((s) => ({ value: s, label: s }))]}
             />
           )}
+            <div className="flex items-center gap-1 shrink-0">
+              <input aria-label="Minimum price" value={priceMin} onChange={(e) => setPriceMin(e.target.value)} placeholder="Min ₹" className="w-20 rounded-md border border-input bg-background px-2 py-1.5 text-xs" />
+              <input aria-label="Maximum price" value={priceMax} onChange={(e) => setPriceMax(e.target.value)} placeholder="Max ₹" className="w-20 rounded-md border border-input bg-background px-2 py-1.5 text-xs" />
+            </div>
+            <FilterSelect label="Sort" value={sort} onChange={(v) => setParam("sort", v)} options={[
+              { value: "relevance", label: "Relevance" }, { value: "price_asc", label: "Price: low to high" }, { value: "price_desc", label: "Price: high to low" }, { value: "name_asc", label: "Name A–Z" }, { value: "name_desc", label: "Name Z–A" }, { value: "newest", label: "Newest" },
+            ]} />
 
           <FilterSelect
             label="Availability"
@@ -174,9 +198,9 @@ export default function Products() {
             )}
           </div>
         ) : (
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+          <div className="divide-y divide-border border-y border-border">
             {filtered.map((p) => (
-              <ProductCard key={p.id} product={p} />
+              <ProductCard key={p.id} product={p} list />
             ))}
           </div>
         )}
@@ -209,7 +233,7 @@ function FilterSelect({ label, value, onChange, options }) {
 
 function SkeletonGrid() {
   return (
-    <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+    <div className="space-y-3">
       {Array.from({ length: 12 }).map((_, i) => (
         <div key={i} className="rounded-lg border border-border bg-card overflow-hidden">
           <div className="aspect-[4/3] bg-muted animate-pulse" />

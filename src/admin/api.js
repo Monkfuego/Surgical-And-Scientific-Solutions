@@ -394,6 +394,7 @@ export const productsAPI = {
       ...(filters.q && { q: filters.q }),
       ...(filters.availability && { availability: filters.availability }),
       ...(filters.featured && { featured: String(filters.featured) }),
+      ...(filters.availability && { availability: filters.availability }),
     });
     return apiFetch(`/admin/products?${params.toString()}`);
   },
@@ -510,6 +511,11 @@ export const publicProductsAPI = {
       ...(filters.subcategory && { subcategory: filters.subcategory }),
       ...(filters.q && { q: filters.q }),
       ...(filters.featured && { featured: String(filters.featured) }),
+      ...(filters.supplier && { supplier: filters.supplier }),
+      ...(filters.availability && { availability: filters.availability }),
+      ...(filters.min_price && { min_price: String(filters.min_price) }),
+      ...(filters.max_price && { max_price: String(filters.max_price) }),
+      ...(filters.sort && { sort: filters.sort }),
     });
     return apiFetch(`/products?${params.toString()}`);
   },
