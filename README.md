@@ -45,7 +45,7 @@ backend/
   mail_utils.py          Branded email templates and SMTP sender
   routes_*.py            API route modules
   requirements.txt       Python dependencies
-public/
+public/ 
   manifest.json          Frontend web manifest
 vercel.json              Frontend/backend services and routing
 ```
