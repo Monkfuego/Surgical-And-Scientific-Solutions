@@ -50,7 +50,8 @@ def success_response(data, message='Success', status_code=200, cache_seconds=Non
     })
     if cache_seconds is not None:
         response.headers['Cache-Control'] = (
-            f'public, max-age={cache_seconds}, stale-while-revalidate=300'
+            f'public, max-age={cache_seconds}, s-maxage={cache_seconds}, '
+            'stale-while-revalidate=300, stale-if-error=600'
         )
     return response, status_code
 

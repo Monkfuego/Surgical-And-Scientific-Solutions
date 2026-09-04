@@ -83,7 +83,8 @@ See `.env.example` for all available configuration options.
 
 - Uses PostgreSQL when `DATABASE_URL` is configured; SQLite is only a local fallback.
 - Public products, product details, categories, and settings use short-lived process-local
-  caching with response cache headers. Catalog writes invalidate the relevant cache entries.
+  caching with browser and Vercel CDN cache headers. Catalog writes invalidate the relevant
+  cache entries.
 - Production database connections use bounded pooling and a connection timeout to avoid
   exhausting the hosted PostgreSQL connection limit. Private auth, enquiry, and admin
   responses are not cached.
