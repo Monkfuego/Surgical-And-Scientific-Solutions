@@ -65,7 +65,7 @@ def register():
             send_email(
                 user.email,
                 'Verify your Surgical & Scientific Solutions account',
-                verification_email(user.full_name, code),
+                verification_email(user.name, code),
                 f'Your verification code is {code}. It expires in 10 minutes.',
             )
         except Exception as mail_error:
@@ -157,7 +157,7 @@ def forgot_password():
             send_email(
                 user.email,
                 'Reset your Surgical & Scientific Solutions password',
-                password_reset_email(user.full_name, reset_url),
+                password_reset_email(user.name, reset_url),
                 f'Use this link to reset your password. It expires in 1 hour:\n\n{reset_url}',
             )
         except Exception:
@@ -212,7 +212,7 @@ def resend_verification():
             send_email(
                 user.email,
                 'Your new Surgical & Scientific Solutions verification code',
-                verification_email(user.full_name, code),
+                verification_email(user.name, code),
                 f'Your new verification code is {code}. It expires in 10 minutes.',
             )
         except Exception:
