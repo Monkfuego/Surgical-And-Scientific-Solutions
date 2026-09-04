@@ -34,6 +34,7 @@ export function EnquiriesManagement() {
   const [selected, setSelected] = useState(null);
   const [replyText, setReplyText] = useState('');
   const [sendingReply, setSendingReply] = useState(false);
+  const [refreshingTicket, setRefreshingTicket] = useState(false);
 
   const fetchEnquiries = async () => {
     try {
@@ -56,20 +57,6 @@ export function EnquiriesManagement() {
     fetchEnquiries();
   }, [statusFilter, page]);
 
-  useEffect(() => {
-    let active = true;
-    const syncMailbox = async () => {
-      try {
-        await enquiriesAPI.syncMailbox();
-        if (active) await fetchEnquiries();
-      } catch {
-        // Mailbox synchronization is intentionally non-blocking for the inbox.
-      }
-    };
-    syncMailbox();
-    return () => { active = false; };
-  }, []);
-
   const openEnquiry = async (enquiry) => {
     let fullEnquiry = enquiry;
     try {
@@ -88,6 +75,27 @@ export function EnquiriesManagement() {
       } catch {
         // Non-blocking status update
       }
+    }
+  };
+
+  const handleRefreshSelected = async () => {
+    if (!selected) return;
+    try {
+      setRefreshingTicket(true);
+      await enquiriesAPI.syncMailbox();
+      const response = await enquiriesAPI.get(selected.id);
+      const updated = response?.data || selected;
+      setSelected(updated);
+      setEnquiries((items) => items.map((item) => (
+        item.id === updated.id
+          ? { ...item, status: updated.status, updated_at: updated.updated_at }
+          : item
+      )));
+      toast.success('Ticket conversation refreshed');
+    } catch (error) {
+      toast.error(error.message || 'Failed to refresh ticket');
+    } finally {
+      setRefreshingTicket(false);
     }
   };
 
@@ -196,15 +204,27 @@ export function EnquiriesManagement() {
                       {selected.source === 'request-quote' ? 'Request a Quote' : 'Contact form'} · {formatDate(selected.submitted_at)}
                     </p>
                   </div>
-                  <select
-                    value={selected.status}
-                    onChange={(e) => handleStatusChange(e.target.value)}
-                    className="rounded-md border border-border bg-background px-3 py-1.5 text-xs font-semibold text-primary outline-none focus:border-accent"
-                  >
-                    {STATUS_OPTIONS.filter((option) => option.value).map((option) => (
-                      <option key={option.value} value={option.value}>{option.label}</option>
-                    ))}
-                  </select>
+                  <div className="flex items-center gap-2">
+                    <Button
+                      variant="outline"
+                      onClick={handleRefreshSelected}
+                      disabled={refreshingTicket}
+                      className="border-border px-2.5 text-primary hover:bg-muted"
+                      title="Refresh this ticket and check for new email replies"
+                    >
+                      <RefreshCw size={15} className={refreshingTicket ? 'animate-spin' : ''} />
+                      <span className="sr-only">Refresh ticket</span>
+                    </Button>
+                    <select
+                      value={selected.status}
+                      onChange={(e) => handleStatusChange(e.target.value)}
+                      className="rounded-md border border-border bg-background px-3 py-1.5 text-xs font-semibold text-primary outline-none focus:border-accent"
+                    >
+                      {STATUS_OPTIONS.filter((option) => option.value).map((option) => (
+                        <option key={option.value} value={option.value}>{option.label}</option>
+                      ))}
+                    </select>
+                  </div>
                 </div>
 
                 <dl className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">

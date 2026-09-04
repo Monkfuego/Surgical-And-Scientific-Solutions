@@ -4,7 +4,7 @@ Main entry point for the Surgical And Scientific Solutions API
 """
 import os
 import json
-from flask import Flask, jsonify, send_from_directory
+from flask import Flask, jsonify, request, send_from_directory
 from flask_cors import CORS
 import importlib
 from dotenv import load_dotenv
@@ -33,6 +33,7 @@ def create_app(config_name=None):
     
     # Initialize extensions
     db.init_app(app)
+    api_prefix = app.config.get('API_BASE_URL', '/api/v1')
     
     # CORS Configuration - Allow frontend
     CORS(app, resources={
@@ -43,6 +44,19 @@ def create_app(config_name=None):
             "supports_credentials": True
         }
     }, automatic_options=True)
+
+    @app.after_request
+    def prevent_private_api_caching(response):
+        """Never let Vercel cache authentication, admin, or ticket responses."""
+        private_prefixes = (
+            f'{api_prefix}/auth',
+            f'{api_prefix}/admin',
+            f'{api_prefix}/enquiries',
+        )
+        if request.path.startswith(private_prefixes):
+            response.headers['Cache-Control'] = 'no-store, max-age=0'
+            response.headers['Pragma'] = 'no-cache'
+        return response
     
     try:
         JWTManager = importlib.import_module('flask_jwt_extended').JWTManager
@@ -66,8 +80,6 @@ def create_app(config_name=None):
         return send_from_directory(upload_folder, filename)
     
     # Register blueprints with API prefix
-    api_prefix = app.config.get('API_BASE_URL', '/api/v1')
-    
     def register_api_blueprint(blueprint):
         """Keep each blueprint's resource prefix under the shared API prefix."""
         resource_prefix = blueprint.url_prefix or ''

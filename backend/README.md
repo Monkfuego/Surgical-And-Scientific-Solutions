@@ -128,8 +128,8 @@ The webhook secret must be sent as the `X-Inbound-Email-Secret` header. Inbound
 messages are rejected if the sender email does not match the ticket customer, and
 duplicate provider message IDs are ignored.
 
-When `MAIL_USERNAME` and `MAIL_PASSWORD` are configured, the admin enquiry list
-starts a non-blocking mailbox synchronization for the last 50 messages. Gmail users must
+When `MAIL_USERNAME` and `MAIL_PASSWORD` are configured, the selected-ticket refresh
+action starts a mailbox synchronization for the last 50 messages. Gmail users must
 enable IMAP and use an app password. This fallback means a separate inbound
 provider is not required for Gmail, although the webhook remains available for
 real-time provider integrations.
