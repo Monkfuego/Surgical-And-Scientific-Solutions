@@ -82,6 +82,11 @@ See `.env.example` for all available configuration options.
 ## Development Notes
 
 - Uses PostgreSQL when `DATABASE_URL` is configured; SQLite is only a local fallback.
+- Public products, product details, categories, and settings use short-lived process-local
+  caching with response cache headers. Catalog writes invalidate the relevant cache entries.
+- Production database connections use bounded pooling and a connection timeout to avoid
+  exhausting the hosted PostgreSQL connection limit. Private auth, enquiry, and admin
+  responses are not cached.
 - JWT authentication with Flask-JWT-Extended
 - CORS enabled for frontend communication
 - Password hashing with werkzeug.security

@@ -2,8 +2,10 @@
 Categories API routes
 """
 from flask import Blueprint, request
+from sqlalchemy.orm import selectinload
 from models import Category, Product, db
-from utils import success_response, error_response, admin_required
+from cache_utils import cached_public_response
+from utils import success_response, error_response, admin_required, invalidate_public_cache
 
 categories_bp = Blueprint('categories', __name__, url_prefix='/categories')
 
@@ -11,9 +13,15 @@ categories_bp = Blueprint('categories', __name__, url_prefix='/categories')
 def get_categories():
     """Get all categories"""
     try:
-        categories = Category.query.all()
-        data = [cat.to_dict(include_products=True) for cat in categories]
-        return success_response(data)
+        data = cached_public_response(
+            'categories:all',
+            lambda: [
+                cat.to_dict(include_products=True)
+                for cat in Category.query.options(selectinload(Category.products)).order_by(Category.name).all()
+            ],
+            ttl_seconds=300,
+        )
+        return success_response(data, cache_seconds=300)
     except Exception as e:
         return error_response(str(e), 500)
 
@@ -21,7 +29,10 @@ def get_categories():
 def get_category_by_slug(slug):
     """Get a single category by slug with its products"""
     try:
-        category = Category.query.filter_by(slug=slug).first()
+        category = Category.query.options(
+            selectinload(Category.products).selectinload(Product.images),
+            selectinload(Category.products).selectinload(Product.pricing_tiers),
+        ).filter_by(slug=slug).first()
         if not category:
             return error_response('Category not found', 404)
         
@@ -57,6 +68,7 @@ def create_category():
         
         db.session.add(category)
         db.session.commit()
+        invalidate_public_cache('categories:')
         
         return success_response(category.to_dict(), 'Category created successfully', 201)
     except Exception as e:
@@ -77,6 +89,7 @@ def update_category(category_id):
             if field in data:
                 setattr(category, field, data[field])
         db.session.commit()
+        invalidate_public_cache('categories:')
         return success_response(category.to_dict(), 'Category updated successfully')
     except Exception as e:
         db.session.rollback()
@@ -93,6 +106,7 @@ def delete_category(category_id):
             return error_response('Category contains products and cannot be deleted', 409)
         db.session.delete(category)
         db.session.commit()
+        invalidate_public_cache('categories:')
         return success_response({'deleted': True}, 'Category deleted successfully')
     except Exception as e:
         db.session.rollback()

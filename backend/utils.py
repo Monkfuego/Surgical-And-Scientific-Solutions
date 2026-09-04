@@ -5,6 +5,7 @@ from functools import wraps
 from flask import request, jsonify, make_response
 from flask_jwt_extended import verify_jwt_in_request, get_jwt_identity
 from models import User, db
+from cache_utils import public_cache
 
 def token_required(f):
     """Decorator for endpoints that require authentication"""
@@ -40,13 +41,18 @@ def admin_required(f):
             return error_response('Unauthorized', 401)
     return decorated_function
 
-def success_response(data, message='Success', status_code=200):
+def success_response(data, message='Success', status_code=200, cache_seconds=None):
     """Format a success response"""
-    return jsonify({
+    response = jsonify({
         'success': True,
         'data': data,
         'message': message
-    }), status_code
+    })
+    if cache_seconds is not None:
+        response.headers['Cache-Control'] = (
+            f'public, max-age={cache_seconds}, stale-while-revalidate=300'
+        )
+    return response, status_code
 
 def error_response(message, status_code=400):
     """Format an error response"""
@@ -54,6 +60,12 @@ def error_response(message, status_code=400):
         'success': False,
         'message': message
     }), status_code
+
+
+def invalidate_public_cache(*prefixes):
+    """Invalidate cached public responses after a catalog/settings mutation."""
+    for prefix in prefixes:
+        public_cache.invalidate_prefix(prefix)
 
 def validate_email(email):
     """Validate email format"""

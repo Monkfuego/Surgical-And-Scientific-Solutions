@@ -19,7 +19,7 @@ if cloudinary_url:
         secure=True,
     )
 from models import Product, ProductImage, PricingTier, Category, Supplier, db
-from utils import success_response, error_response, admin_required, paginate
+from utils import success_response, error_response, admin_required, paginate, invalidate_public_cache
 
 admin_products_bp = Blueprint('admin_products', __name__, url_prefix='/admin/products')
 
@@ -171,6 +171,7 @@ def create_product():
                 db.session.add(pricing_tier)
         
         db.session.commit()
+        invalidate_public_cache('products:', 'product:')
         
         return success_response(product.to_dict(), 'Product created successfully', 201)
     except Exception as e:
@@ -231,6 +232,7 @@ def update_product(product_id):
                 db.session.add(pricing_tier)
         
         db.session.commit()
+        invalidate_public_cache('products:', 'product:')
         
         return success_response(product.to_dict(), 'Product updated successfully')
     except Exception as e:
@@ -248,6 +250,7 @@ def delete_product(product_id):
         
         db.session.delete(product)
         db.session.commit()
+        invalidate_public_cache('products:', 'product:')
         
         return success_response({}, 'Product deleted successfully')
     except Exception as e:
@@ -293,6 +296,7 @@ def upload_product_images(product_id):
             next_order += 1
         
         db.session.commit()
+        invalidate_public_cache('products:', 'product:')
         
         return success_response(
             [img.to_dict() for img in uploaded_images],
@@ -318,6 +322,7 @@ def delete_product_image(product_id, image_id):
         
         db.session.delete(image)
         db.session.commit()
+        invalidate_public_cache('products:', 'product:')
         
         return success_response({}, 'Image deleted successfully')
     except Exception as e:

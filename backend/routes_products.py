@@ -2,8 +2,10 @@
 Products API routes
 """
 from flask import Blueprint, request
+from sqlalchemy.orm import selectinload
 from models import Product, Category, db
-from utils import success_response, error_response, paginate, admin_required
+from cache_utils import cached_public_response
+from utils import success_response, error_response, paginate, admin_required, invalidate_public_cache
 
 products_bp = Blueprint('products', __name__, url_prefix='/products')
 
@@ -18,40 +20,70 @@ def get_products():
         page = request.args.get('page', 1, type=int)
         limit = request.args.get('limit', 20, type=int)
         
-        query = Product.query.filter_by(active=True)
-        
-        if category:
-            cat = Category.query.filter_by(slug=category).first()
-            if cat:
-                query = query.filter_by(category_id=cat.id)
-        
-        if subcategory:
-            query = query.filter_by(subcategory=subcategory)
-        
-        if q:
-            query = query.filter(Product.name.ilike(f'%{q}%') | 
-                               Product.full_description.ilike(f'%{q}%'))
-        
-        if featured:
-            query = query.filter_by(featured=True)
-        
-        result = paginate(query, page, limit)
-        return success_response(result['items'], f"Retrieved {len(result['items'])} products")
-        
+        cache_key = f"products:{request.query_string.decode('utf-8')}"
+        cached = cached_public_response(
+            cache_key,
+            lambda: _get_products_payload(category, subcategory, q, featured, page, limit),
+            ttl_seconds=60,
+        )
+        return success_response(cached['data'], cached['message'], cache_seconds=60)
     except Exception as e:
         return error_response(str(e), 500)
+
+
+def _get_products_payload(category, subcategory, q, featured, page, limit):
+    query = Product.query.options(
+        selectinload(Product.category),
+        selectinload(Product.supplier),
+        selectinload(Product.images),
+        selectinload(Product.pricing_tiers),
+    ).filter_by(active=True)
+
+    if category:
+        cat = Category.query.filter_by(slug=category).first()
+        if cat:
+            query = query.filter_by(category_id=cat.id)
+
+    if subcategory:
+        query = query.filter_by(subcategory=subcategory)
+
+    if q:
+        query = query.filter(Product.name.ilike(f'%{q}%') |
+                             Product.full_description.ilike(f'%{q}%'))
+
+    if featured:
+        query = query.filter_by(featured=True)
+
+    result = paginate(query, page, limit)
+    return {
+        'data': result['items'],
+        'message': f"Retrieved {len(result['items'])} products",
+    }
 
 @products_bp.route('/<slug>', methods=['GET'])
 def get_product_by_slug(slug):
     """Get a single product by slug"""
     try:
-        product = Product.query.filter_by(slug=slug).first()
-        if not product:
+        payload = cached_public_response(
+            f"product:{slug}",
+            lambda: _get_product_payload(slug),
+            ttl_seconds=120,
+        )
+        if payload is None:
             return error_response('Product not found', 404)
-        
-        return success_response(product.to_dict())
+        return success_response(payload, cache_seconds=120)
     except Exception as e:
         return error_response(str(e), 500)
+
+
+def _get_product_payload(slug):
+    product = Product.query.options(
+        selectinload(Product.category),
+        selectinload(Product.supplier),
+        selectinload(Product.images),
+        selectinload(Product.pricing_tiers),
+    ).filter_by(slug=slug, active=True).first()
+    return product.to_dict() if product else None
 
 @products_bp.route('', methods=['POST'])
 @admin_required
@@ -89,6 +121,7 @@ def create_product():
         
         db.session.add(product)
         db.session.commit()
+        invalidate_public_cache('products:', 'product:')
         
         return success_response(product.to_dict(), 'Product created successfully', 201)
     except Exception as e:

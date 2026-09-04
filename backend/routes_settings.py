@@ -2,6 +2,7 @@
 Settings/Public API routes
 """
 from flask import Blueprint
+from cache_utils import cached_public_response
 from utils import success_response
 import os
 
@@ -10,7 +11,7 @@ settings_bp = Blueprint('settings', __name__, url_prefix='/settings')
 @settings_bp.route('/public', methods=['GET'])
 def get_public_settings():
     """Get public settings"""
-    data = {
+    data = cached_public_response('settings:public', lambda: {
         'site_name': os.getenv('SITE_NAME', 'Surgical And Scientific Solutions'),
         'contact_email': os.getenv('CONTACT_EMAIL', 'surgicalandscientificsolutions@gmail.com'),
         'contact_phone': os.getenv('CONTACT_PHONE', '7073484828'),
@@ -23,5 +24,5 @@ def get_public_settings():
             'linkedin': os.getenv('LINKEDIN_URL', ''),
             'facebook': os.getenv('FACEBOOK_URL', '')
         }
-    }
-    return success_response(data)
+    }, ttl_seconds=300)
+    return success_response(data, cache_seconds=300)

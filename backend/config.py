@@ -44,6 +44,10 @@ class ProductionConfig(Config):
     SQLALCHEMY_ENGINE_OPTIONS = {
         'pool_pre_ping': True,
         'pool_recycle': 1800,
+        'pool_size': 3,
+        'max_overflow': 2,
+        'pool_timeout': 10,
+        'connect_args': {'connect_timeout': 10},
     }
     JWT_SECRET_KEY = os.getenv('JWT_SECRET_KEY')
 
