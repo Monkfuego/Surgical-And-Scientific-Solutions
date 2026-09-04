@@ -6,7 +6,7 @@ Medical, surgical, and laboratory supplies storefront with a React/Vite frontend
 
 ## Stack
 
-| Area | Technology |
+| Area | Technology | 
 | --- | --- |
 | Storefront | React 18, Vite, React Router, React Query, Tailwind CSS |
 | API | Flask, SQLAlchemy, Flask-JWT-Extended, Flask-CORS |
