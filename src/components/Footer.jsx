@@ -75,23 +75,25 @@ export default function Footer() {
                 </span>
               </li>
             </ul>
-            <Link
-              to="/request-quote"
-              className="mt-6 inline-flex items-center rounded-md bg-accent px-5 py-2.5 text-sm font-semibold text-primary hover:bg-accent/90 transition-colors"
-            >
-              Request a Quote
-            </Link>
-            {brochureUrl && (
-              <a href={brochureUrl} target="_blank" rel="noreferrer" className="ml-2 mt-6 inline-flex items-center gap-2 rounded-md border border-primary-foreground/25 px-5 py-2.5 text-sm font-semibold text-primary-foreground hover:border-accent hover:text-accent transition-colors">
-                <FileText size={16} /> Download brochure
-              </a>
-            )}
+            <div className="mt-6 flex flex-wrap gap-2">
+              <Link
+                to="/request-quote"
+                className="inline-flex items-center rounded-md bg-accent px-5 py-2.5 text-sm font-semibold text-primary hover:bg-accent/90 transition-colors"
+              >
+                Request a Quote
+              </Link>
+              {brochureUrl && (
+                <a href={brochureUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-md border border-primary-foreground/25 px-5 py-2.5 text-sm font-semibold text-primary-foreground hover:border-accent hover:text-accent transition-colors">
+                  <FileText size={16} /> Download brochure
+                </a>
+              )}
+            </div>
           </div>
+        </div>
 
-          <div className="mt-8 grid gap-2 text-xs text-primary-foreground/45 sm:grid-cols-2">
-            <span>GSTIN: 08AHYPB0684J1ZV</span>
-            <span>D.L. No.: DRUG/2025-26/141185-141186</span>
-          </div>
+        <div className="mt-10 grid gap-2 border-t border-primary-foreground/10 pt-6 text-xs text-primary-foreground/45 sm:grid-cols-2">
+          <span>GSTIN: 08AHYPB0684J1ZV</span>
+          <span>D.L. No.: DRUG/2025-26/141185-141186</span>
         </div>
 
         <div className="mt-14 pt-6 border-t border-primary-foreground/10 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-primary-foreground/40">
