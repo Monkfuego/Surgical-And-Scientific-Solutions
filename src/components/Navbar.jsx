@@ -267,7 +267,7 @@ function MegaMenu({ categories, scrolled, onMouseEnter, onMouseLeave }) {
   const itemsPerColumn = Math.ceil(categories.length / columnCount);
   const cols = Array.from({ length: columnCount }, (_, index) => categories.slice(index * itemsPerColumn, (index + 1) * itemsPerColumn));
   return (
-    <div onMouseEnter={onMouseEnter} onMouseLeave={onMouseLeave} className={`fixed left-1/2 z-[55] w-[min(96vw,80rem)] -translate-x-1/2 overflow-y-auto pt-2 ${scrolled ? "top-16" : "top-[6.25rem]"} max-h-[calc(100vh-5rem)]`}>
+    <div onMouseEnter={onMouseEnter} onMouseLeave={onMouseLeave} className={`fixed left-1/2 z-[55] w-[min(96vw,80rem)] -translate-x-1/2 overflow-visible ${scrolled ? "top-16" : "top-[6.25rem]"}`}>
       <div className="overflow-hidden rounded-lg border border-border bg-popover shadow-2xl">
         <div className="grid grid-cols-1 divide-x divide-border sm:grid-cols-2 lg:grid-cols-4">
           {cols.map((col, ci) => (
@@ -280,7 +280,7 @@ function MegaMenu({ categories, scrolled, onMouseEnter, onMouseLeave }) {
                   </Link>
                   <div className="mt-1.5 h-px bg-border" />
                   <ul className="mt-2 space-y-1">
-                    {cat.subcategories.slice(0, 6).map((sub) => (
+                    {cat.subcategories.slice(0, 3).map((sub) => (
                       <li key={sub}>
                         <Link
                           to={`/products?category=${cat.slug}&sub=${encodeURIComponent(sub)}`}
@@ -290,9 +290,9 @@ function MegaMenu({ categories, scrolled, onMouseEnter, onMouseLeave }) {
                         </Link>
                       </li>
                     ))}
-                    {cat.subcategories.length > 6 && (
+                    {cat.subcategories.length > 3 && (
                       <li className="label-caps text-muted-foreground pt-1">
-                        +{cat.subcategories.length - 6} more
+                        +{cat.subcategories.length - 3} more
                       </li>
                     )}
                   </ul>
