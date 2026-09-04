@@ -243,7 +243,9 @@ def reply_to_enquiry(enquiry_id):
         if not message:
             return error_response('Reply message is required', 400)
 
-        admin = User.query.get(get_jwt_identity())
+        identity = get_jwt_identity()
+        admin_id = identity.get('id') if isinstance(identity, dict) else identity
+        admin = User.query.get(str(admin_id)) if admin_id else None
         admin_name = (admin.name or admin.email) if admin else 'Support Team'
 
         try:
@@ -271,9 +273,10 @@ def reply_to_enquiry(enquiry_id):
         db.session.commit()
 
         return success_response(enquiry.to_dict(), 'Reply sent to the customer')
-    except Exception as e:
+    except Exception:
         db.session.rollback()
-        return error_response(str(e), 500)
+        current_app.logger.exception('Unexpected enquiry reply failure for %s', enquiry_id)
+        return error_response('The reply could not be recorded. Please try again.', 500)
 
 
 @enquiries_bp.route('/inbound', methods=['POST'])
