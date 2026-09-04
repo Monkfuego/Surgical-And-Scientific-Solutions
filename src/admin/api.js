@@ -284,7 +284,7 @@ const mockApiFetch = async (endpoint, options = {}) => {
 async function apiFetch(endpoint, options = {}) {
   const token = getToken();
   const headers = {
-    'Content-Type': 'application/json',
+    ...(options.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }),
     ...(options.headers || {}),
   };
 
@@ -308,7 +308,7 @@ async function apiFetch(endpoint, options = {}) {
     if (endpoint.split('?')[0].startsWith('/auth/')) {
       throw error;
     }
-    if (token && endpoint.split('?')[0].startsWith('/admin/')) {
+    if (token && (endpoint.split('?')[0].startsWith('/admin/') || endpoint.split('?')[0].startsWith('/settings/admin/'))) {
       throw error;
     }
     try {
@@ -350,6 +350,15 @@ export const suppliersAPI = {
 
 export const dashboardAPI = {
   getStats: () => apiFetch('/admin/dashboard/stats'),
+};
+
+export const settingsAPI = {
+  getPublic: () => apiFetch('/settings/public'),
+  uploadBrochure: (file) => {
+    const body = new FormData();
+    body.append('brochure', file);
+    return apiFetch('/settings/admin/brochure', { method: 'POST', body });
+  },
 };
 
 export const authAPI = {

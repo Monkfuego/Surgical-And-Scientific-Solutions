@@ -119,46 +119,9 @@ export default function Products() {
             <SlidersHorizontal className="h-3.5 w-3.5" /> Filters
           </span>
 
-          <FilterSelect
-            label="Category"
-            value={activeCategory}
-            onChange={(v) => {
-              const next = new URLSearchParams(params);
-              if (!v || v === "all") next.delete("category"); else next.set("category", v);
-              next.delete("sub");
-              setParams(next, { replace: true });
-            }}
-            options={[{ value: "all", label: "All Categories" }, ...CATEGORIES.map((c) => ({ value: c.slug, label: c.short }))]}
-          />
-          <FilterSelect label="Supplier / Brand" value={activeSupplier} onChange={(v) => setParam("supplier", v)} options={[{ value: "", label: "All Suppliers" }, ...suppliers.map((s) => ({ value: s.id, label: s.name || s.company }))]} />
-
-          {subcategoryOptions.length > 0 && (
-            <FilterSelect
-              label="Subcategory"
-              value={activeSub}
-              onChange={(v) => setParam("sub", v)}
-              options={[{ value: "", label: "All Subcategories" }, ...subcategoryOptions.map((s) => ({ value: s, label: s }))]}
-            />
-          )}
-            <div className="flex items-center gap-1 shrink-0">
-              <input aria-label="Minimum price" value={priceMin} onChange={(e) => setPriceMin(e.target.value)} placeholder="Min ₹" className="w-20 rounded-md border border-input bg-background px-2 py-1.5 text-xs" />
-              <input aria-label="Maximum price" value={priceMax} onChange={(e) => setPriceMax(e.target.value)} placeholder="Max ₹" className="w-20 rounded-md border border-input bg-background px-2 py-1.5 text-xs" />
-            </div>
-            <FilterSelect label="Sort" value={sort} onChange={(v) => setParam("sort", v)} options={[
-              { value: "relevance", label: "Relevance" }, { value: "price_asc", label: "Price: low to high" }, { value: "price_desc", label: "Price: high to low" }, { value: "name_asc", label: "Name A–Z" }, { value: "name_desc", label: "Name Z–A" }, { value: "newest", label: "Newest" },
-            ]} />
-
-          <FilterSelect
-            label="Availability"
-            value={availability}
-            onChange={setAvailability}
-            options={[
-              { value: "all", label: "All Availability" },
-              { value: "In Stock", label: "In Stock" },
-              { value: "Made to Order", label: "Made to Order" },
-              { value: "Limited", label: "Limited Stock" },
-            ]}
-          />
+          <FilterSelect label="Sort" value={sort} onChange={(v) => setParam("sort", v)} options={[
+            { value: "relevance", label: "Relevance" }, { value: "price_asc", label: "Price: low to high" }, { value: "price_desc", label: "Price: high to low" }, { value: "name_asc", label: "Name A–Z" }, { value: "name_desc", label: "Name Z–A" }, { value: "newest", label: "Newest" },
+          ]} />
 
           {hasFilters && (
             <button
@@ -177,33 +140,48 @@ export default function Products() {
 
       {/* Results */}
       <div className="mx-auto max-w-7xl px-6 py-10">
-        {activeCatObj && !activeSub && (
-          <p className="mb-6 text-sm text-muted-foreground max-w-3xl leading-relaxed">
-            {activeCatObj.description}
-          </p>
-        )}
+        <div className="grid gap-8 lg:grid-cols-[15rem_minmax(0,1fr)]">
+          <aside className="space-y-6 lg:sticky lg:top-28 lg:self-start">
+            <ChipGroup
+              label="Category"
+              options={[{ value: "all", label: "All categories" }, ...CATEGORIES.map((category) => ({ value: category.slug, label: category.short || category.name }))]}
+              value={activeCategory}
+              onChange={(value) => {
+                const next = new URLSearchParams(params);
+                if (!value || value === "all") next.delete("category"); else next.set("category", value);
+                next.delete("sub");
+                setParams(next, { replace: true });
+              }}
+            />
+            {subcategoryOptions.length > 0 && <ChipGroup label="Subcategory" options={[{ value: "", label: "All subcategories" }, ...subcategoryOptions.map((value) => ({ value, label: value }))]} value={activeSub} onChange={(value) => setParam("sub", value)} />}
+            <ChipGroup label="Supplier / brand" options={[{ value: "", label: "All suppliers" }, ...suppliers.map((supplier) => ({ value: supplier.id, label: supplier.name || supplier.company }))]} value={activeSupplier} onChange={(value) => setParam("supplier", value)} />
+            <ChipGroup label="Availability" options={[{ value: "all", label: "All availability" }, { value: "In Stock", label: "In stock" }, { value: "Made to Order", label: "Made to order" }, { value: "Limited", label: "Limited stock" }]} value={availability} onChange={setAvailability} />
+            <div>
+              <p className="label-caps text-muted-foreground">Price range</p>
+              <div className="mt-2 flex items-center gap-2">
+                <input aria-label="Minimum price" value={priceMin} onChange={(e) => setPriceMin(e.target.value)} placeholder="Min ₹" className="min-w-0 w-1/2 rounded-md border border-input bg-background px-2 py-1.5 text-xs" />
+                <input aria-label="Maximum price" value={priceMax} onChange={(e) => setPriceMax(e.target.value)} placeholder="Max ₹" className="min-w-0 w-1/2 rounded-md border border-input bg-background px-2 py-1.5 text-xs" />
+              </div>
+            </div>
+          </aside>
 
-        {isLoading ? (
-          <SkeletonGrid />
-        ) : filtered.length === 0 ? (
-          <div className="rounded-lg border border-dashed border-border py-20 text-center">
-            <p className="font-display font-semibold text-primary">No products found</p>
-            <p className="mt-1.5 text-sm text-muted-foreground">
-              Try adjusting your filters or search terms.
-            </p>
-            {hasFilters && (
-              <button onClick={clearAll} className="mt-5 text-sm font-semibold text-accent hover:underline">
-                Clear all filters
-              </button>
+          <div className="min-w-0">
+            {activeCatObj && !activeSub && <p className="mb-6 max-w-3xl text-sm leading-relaxed text-muted-foreground">{activeCatObj.description}</p>}
+            {isLoading ? (
+              <SkeletonGrid />
+            ) : filtered.length === 0 ? (
+              <div className="rounded-lg border border-dashed border-border py-20 text-center">
+                <p className="font-display font-semibold text-primary">No products found</p>
+                <p className="mt-1.5 text-sm text-muted-foreground">Try adjusting your filters or search terms.</p>
+                {hasFilters && <button onClick={clearAll} className="mt-5 text-sm font-semibold text-accent hover:underline">Clear all filters</button>}
+              </div>
+            ) : (
+              <div className="divide-y divide-border border-y border-border">
+                {filtered.map((p) => <ProductCard key={p.id} product={p} list />)}
+              </div>
             )}
           </div>
-        ) : (
-          <div className="divide-y divide-border border-y border-border">
-            {filtered.map((p) => (
-              <ProductCard key={p.id} product={p} list />
-            ))}
-          </div>
-        )}
+        </div>
       </div>
     </div>
   );
@@ -228,6 +206,26 @@ function FilterSelect({ label, value, onChange, options }) {
         <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground text-[10px]">▾</span>
       </div>
     </label>
+  );
+}
+
+function ChipGroup({ label, options, value, onChange }) {
+  return (
+    <div>
+      <p className="label-caps text-muted-foreground">{label}</p>
+      <div className="mt-2 flex flex-wrap gap-1.5">
+        {options.map((option) => (
+          <button
+            key={option.value || "all"}
+            type="button"
+            onClick={() => onChange(option.value)}
+            className={`max-w-full rounded-full border px-2.5 py-1.5 text-left text-xs transition-colors ${value === option.value ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background text-foreground/70 hover:border-accent hover:text-primary"}`}
+          >
+            <span className="block max-w-[13rem] truncate">{option.label}</span>
+          </button>
+        ))}
+      </div>
+    </div>
   );
 }
 

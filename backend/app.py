@@ -53,6 +53,7 @@ def create_app(config_name=None):
             f'{api_prefix}/auth',
             f'{api_prefix}/admin',
             f'{api_prefix}/enquiries',
+            f'{api_prefix}/settings/admin',
         )
         if request.path.startswith(private_prefixes):
             response.headers['Cache-Control'] = 'no-store, max-age=0'

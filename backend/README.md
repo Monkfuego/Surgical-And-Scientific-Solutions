@@ -66,6 +66,7 @@ The API will be available at `http://localhost:5000/api/v1`
 
 ### Settings
 - `GET /api/v1/settings/public` - Get public settings
+- `POST /api/v1/settings/admin/brochure` - Upload or replace the public company brochure PDF (admin only)
 
 ## Database Models
 
@@ -134,5 +135,7 @@ enable IMAP and use an app password. This fallback means a separate inbound
 provider is not required for Gmail, although the webhook remains available for
 real-time provider integrations.
 
-Uploaded product images are stored in Cloudinary under `sss/products`; do not
-rely on the local `backend/uploads` directory in production.
+Uploaded product images are stored in Cloudinary under `sss/products`, and the
+company brochure is stored as a Cloudinary raw resource under `sss/brochures`.
+The brochure URL is persisted in the `site_settings` table. Do not rely on the
+local `backend/uploads` directory in production.

@@ -6,3 +6,4 @@ export { HeroManagement } from './HeroManagement';
 export { CartsManagement } from './CartsManagement';
 export { CategoriesManagement } from './CategoriesManagement';
 export { EnquiriesManagement } from './EnquiriesManagement';
+export { BrochureManagement } from './BrochureManagement';

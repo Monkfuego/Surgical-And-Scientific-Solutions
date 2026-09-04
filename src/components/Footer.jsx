@@ -1,9 +1,18 @@
 import React from "react";
 import { Link } from "react-router-dom";
-import { Phone, Mail, MapPin } from "lucide-react";
+import { FileText, Phone, Mail, MapPin } from "lucide-react";
 import { CATEGORIES } from "@/lib/categories";
+import { settingsAPI } from "@/admin/api";
 
 export default function Footer() {
+  const [brochureUrl, setBrochureUrl] = React.useState("");
+
+  React.useEffect(() => {
+    settingsAPI.getPublic()
+      .then((response) => setBrochureUrl(response?.data?.brochure_url || ""))
+      .catch(() => setBrochureUrl(""));
+  }, []);
+
   return (
     <footer className="bg-primary text-primary-foreground/70 mt-24">
       <div className="mx-auto max-w-7xl px-6 py-16">
@@ -72,6 +81,11 @@ export default function Footer() {
             >
               Request a Quote
             </Link>
+            {brochureUrl && (
+              <a href={brochureUrl} target="_blank" rel="noreferrer" className="ml-2 mt-6 inline-flex items-center gap-2 rounded-md border border-primary-foreground/25 px-5 py-2.5 text-sm font-semibold text-primary-foreground hover:border-accent hover:text-accent transition-colors">
+                <FileText size={16} /> Download brochure
+              </a>
+            )}
           </div>
 
           <div className="mt-8 grid gap-2 text-xs text-primary-foreground/45 sm:grid-cols-2">

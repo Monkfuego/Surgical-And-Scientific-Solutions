@@ -81,6 +81,14 @@ class Category(db.Model):
             data['products'] = [p.id for p in self.products]
         return data
 
+class SiteSetting(db.Model):
+    """Small key/value store for admin-managed public site settings."""
+    __tablename__ = 'site_settings'
+
+    key = db.Column(db.String(100), primary_key=True)
+    value = db.Column(db.Text)
+    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
 class Supplier(db.Model):
     """Supplier/Brand model"""
     __tablename__ = 'suppliers'

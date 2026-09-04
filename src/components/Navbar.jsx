@@ -250,12 +250,13 @@ function NavLink({ to, label, active }) {
 }
 
 function MegaMenu({ categories }) {
-  const columnCount = Math.max(1, Math.ceil(categories.length / 3));
-  const cols = Array.from({ length: columnCount }, (_, index) => categories.slice(index * 3, index * 3 + 3));
+  const columnCount = Math.min(4, Math.max(1, Math.ceil(categories.length / 4)));
+  const itemsPerColumn = Math.ceil(categories.length / columnCount);
+  const cols = Array.from({ length: columnCount }, (_, index) => categories.slice(index * itemsPerColumn, (index + 1) * itemsPerColumn));
   return (
-    <div className="absolute left-1/2 top-full -translate-x-1/2 pt-2 w-[min(92vw,64rem)]">
-      <div className="rounded-lg border border-border bg-popover shadow-2xl overflow-hidden">
-        <div className="grid grid-cols-1 md:grid-cols-3 divide-x divide-border">
+    <div className="absolute left-1/2 top-full max-h-[calc(100vh-5rem)] w-[min(94vw,78rem)] -translate-x-1/2 overflow-y-auto pt-2">
+      <div className="overflow-hidden rounded-lg border border-border bg-popover shadow-2xl">
+        <div className="grid grid-cols-1 divide-x divide-border sm:grid-cols-2 lg:grid-cols-4">
           {cols.map((col, ci) => (
             <div key={ci} className="p-5">
               {col.map((cat) => (

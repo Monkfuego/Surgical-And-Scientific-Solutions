@@ -342,7 +342,7 @@ export function ProductsManagement() {
     <div className="space-y-6">
       {/* Header and Filters */}
       <div className="space-y-4">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1fr)_auto] xl:items-end">
           <div className="w-full sm:max-w-md">
             <Input
               id="product-search"
@@ -354,13 +354,6 @@ export function ProductsManagement() {
                 setPage(1);
               }}
             />
-          </div>
-
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            <MetricCard icon={Package} label="Products shown" value={productStats.total} tone="primary" />
-            <MetricCard icon={Eye} label="Active listings" value={productStats.active} tone="emerald" />
-            <MetricCard icon={AlertTriangle} label="Low stock" value={productStats.lowStock} tone="amber" />
-            <MetricCard icon={Package} label="Needs attention" value={productStats.outOfStock} tone="rose" />
           </div>
           <Button
             onClick={() => {
@@ -375,6 +368,13 @@ export function ProductsManagement() {
             <Plus size={18} className="mr-2" />
             Add Product
           </Button>
+        </div>
+
+        <div className="grid min-w-0 grid-cols-2 gap-3 lg:grid-cols-4">
+          <MetricCard icon={Package} label="Products shown" value={productStats.total} tone="primary" />
+          <MetricCard icon={Eye} label="Active listings" value={productStats.active} tone="emerald" />
+          <MetricCard icon={AlertTriangle} label="Low stock" value={productStats.lowStock} tone="amber" />
+          <MetricCard icon={Package} label="Needs attention" value={productStats.outOfStock} tone="rose" />
         </div>
 
         {/* Filters */}
@@ -581,9 +581,9 @@ function MetricCard({ icon: Icon, label, value, tone }) {
     rose: 'bg-rose-100 text-rose-700',
   };
   return (
-    <div className="flex items-center gap-3 rounded-xl border border-border bg-card p-4 shadow-sm">
-      <div className={`grid h-10 w-10 place-items-center rounded-lg ${tones[tone] || tones.primary}`}><Icon size={19} /></div>
-      <div><p className="text-xs font-medium text-muted-foreground">{label}</p><p className="mt-0.5 text-xl font-bold text-primary">{value}</p></div>
+    <div className="flex min-w-0 items-center gap-3 rounded-xl border border-border bg-card p-3 shadow-sm sm:p-4">
+      <div className={`grid h-9 w-9 shrink-0 place-items-center rounded-lg sm:h-10 sm:w-10 ${tones[tone] || tones.primary}`}><Icon size={19} /></div>
+      <div className="min-w-0"><p className="line-clamp-2 text-xs font-medium text-muted-foreground">{label}</p><p className="mt-0.5 truncate text-xl font-bold tabular-nums text-primary">{value}</p></div>
     </div>
   );
 }
