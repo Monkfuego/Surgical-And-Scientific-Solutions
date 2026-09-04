@@ -244,4 +244,4 @@ Before production use:
 - Confirm Cloudinary, Supabase, SMTP, and CORS settings in Vercel.
 
 
-Mock or Mog
+Mock or Mog or Dog
