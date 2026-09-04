@@ -26,11 +26,11 @@ export function AdminLayout() {
   const isActive = (path) => path === '/admin' ? location.pathname === path : location.pathname.startsWith(path);
 
   const navigation = (
-    <nav className="p-3 space-y-1">
+    <nav className="min-h-0 flex-1 overflow-y-auto p-3 space-y-1">
       {navItems.map((item) => {
         const Icon = item.icon;
         return (
-          <Link key={item.path} to={item.path} onClick={() => setMobileOpen(false)} className={`flex items-center gap-3 px-4 py-3 rounded-lg transition-colors ${isActive(item.path) ? 'bg-accent/15 text-primary border-l-4 border-accent' : 'text-foreground/70 hover:bg-muted hover:text-primary'}`}>
+          <Link key={item.path} to={item.path} onClick={() => setMobileOpen(false)} className={`group flex items-center gap-3 px-4 py-3 rounded-lg transition-all duration-200 hover:translate-x-1 ${isActive(item.path) ? 'bg-accent/15 text-primary border-l-4 border-accent shadow-sm' : 'text-foreground/70 hover:bg-muted hover:text-primary'}`}>
             <Icon size={19} />
             <span className="font-medium">{item.label}</span>
           </Link>
@@ -51,7 +51,7 @@ export function AdminLayout() {
           <button onClick={() => setMobileOpen(false)} className="rounded-md p-2 text-muted-foreground hover:bg-muted lg:hidden" aria-label="Close admin menu"><X size={18} /></button>
         </div>
         {navigation}
-        <div className="mt-auto p-4">
+        <div className="sticky bottom-0 mt-auto border-t border-border bg-card p-4">
           <Link to="/" onClick={() => setMobileOpen(false)} className="mb-2 flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm text-muted-foreground hover:bg-muted hover:text-primary"><ArrowLeft size={16} /> View website</Link>
           <Button onClick={handleLogout} variant="outline" className="w-full flex items-center justify-center gap-2 border-border text-primary hover:bg-muted">
             <LogOut size={18} />

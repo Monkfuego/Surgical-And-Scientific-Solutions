@@ -18,16 +18,24 @@ from mail_utils import (
 )
 
 DEFAULT_NOTIFICATION_RECIPIENTS = [
-    'surgicalandscientificsolution@gmail.com',
+    'surgicalandscientificsolutions@gmail.com',
     'sghosebiswas123@gmail.com',
 ]
+_last_mailbox_sync = None
 
 enquiries_bp = Blueprint('enquiries', __name__, url_prefix='/enquiries')
 
 
 def _notification_recipients():
     configured = os.getenv('ENQUIRY_NOTIFICATION_EMAILS', '')
-    recipients = [email.strip() for email in configured.split(',') if email.strip()]
+    recipients = [
+        email.strip().replace(
+            'surgicalandscientificsolution@gmail.com',
+            'surgicalandscientificsolutions@gmail.com',
+        )
+        for email in configured.split(',')
+        if email.strip()
+    ]
     return recipients or DEFAULT_NOTIFICATION_RECIPIENTS
 
 
@@ -46,7 +54,11 @@ def _email_body(message):
 
 def _sync_mailbox():
     """Import customer replies from the configured Gmail/IMAP inbox."""
+    global _last_mailbox_sync
     if os.getenv('MAIL_INBOX_SYNC', 'true').lower() != 'true':
+        return
+    now = datetime.utcnow()
+    if _last_mailbox_sync and (now - _last_mailbox_sync).total_seconds() < 60:
         return
     username = os.getenv('MAIL_USERNAME')
     password = os.getenv('MAIL_PASSWORD')
@@ -94,6 +106,7 @@ def _sync_mailbox():
             ))
             enquiry.status = 'in_review'
         db.session.commit()
+        _last_mailbox_sync = now
     finally:
         try:
             mailbox.logout()
@@ -207,7 +220,7 @@ def get_enquiry(enquiry_id):
         if not enquiry:
             return error_response('Enquiry not found', 404)
         
-        return success_response(enquiry.to_dict())
+        return success_response(enquiry.to_dict(include_messages=True))
     except Exception as e:
         return error_response(str(e), 500)
 
@@ -276,7 +289,7 @@ def reply_to_enquiry(enquiry_id):
         ))
         db.session.commit()
 
-        return success_response(enquiry.to_dict(), 'Reply sent to the customer')
+        return success_response(enquiry.to_dict(include_messages=True), 'Reply sent to the customer')
     except Exception:
         db.session.rollback()
         current_app.logger.exception('Unexpected enquiry reply failure for %s', enquiry_id)
@@ -314,7 +327,7 @@ def receive_inbound_message():
     if sender_email != enquiry.email:
         return error_response('Sender does not match the enquiry customer', 403)
     if external_id and EnquiryMessage.query.filter_by(external_message_id=external_id).first():
-        return success_response(enquiry.to_dict(), 'Message already recorded')
+        return success_response(enquiry.to_dict(include_messages=True), 'Message already recorded')
 
     db.session.add(EnquiryMessage(
         enquiry_id=enquiry.id,
@@ -326,4 +339,4 @@ def receive_inbound_message():
     ))
     enquiry.status = 'in_review'
     db.session.commit()
-    return success_response(enquiry.to_dict(), 'Customer reply recorded')
+    return success_response(enquiry.to_dict(include_messages=True), 'Customer reply recorded')

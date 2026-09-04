@@ -27,10 +27,16 @@ export default function Contact() {
         <div className="lg:col-span-5">
           <h2 className="font-display font-semibold text-lg text-primary">Contact details</h2>
           <div className="mt-5 space-y-4">
-            <ContactRow icon={Phone} label="Phone" value="+91 7877306409" href="tel:+91 7877306409" />
-            <ContactRow icon={Mail} label="Email" value="info@sss-medical.com" href="mailto:info@sss-medical.com" />
-            <ContactRow icon={MapPin} label="Location" value="India — serving healthcare institutions nationwide" />
+            <ContactRow icon={Phone} label="Mobile" value="7073484828" href="tel:+917073488248" />
+            <ContactRow icon={Phone} label="Phone" value="0141-4376908" href="tel:+911414376908" />
+            <ContactRow icon={Mail} label="Email" value="surgicalandscientificsolutions@gmail.com" href="mailto:surgicalandscientificsolutions@gmail.com" />
+            <ContactRow icon={MapPin} label="Address" value="Basement of Plot No B-1/8, Gandhi Path, Chitrakoot, Vaishali Nagar, Jaipur – 302021" />
             <ContactRow icon={Clock} label="Hours" value="Mon–Sat, 9:00 AM – 6:00 PM IST" />
+          </div>
+
+          <div className="mt-4 rounded-lg border border-border bg-card p-5 text-sm text-muted-foreground">
+            <p><strong className="text-primary">GSTIN:</strong> 08AHYPB0684J1ZV</p>
+            <p className="mt-2"><strong className="text-primary">D.L. No.:</strong> DRUG/2025-26/141185-141186</p>
           </div>
 
           <div className="mt-8 rounded-lg border border-border bg-secondary/40 p-5">

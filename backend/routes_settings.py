@@ -12,10 +12,13 @@ def get_public_settings():
     """Get public settings"""
     data = {
         'site_name': os.getenv('SITE_NAME', 'Surgical And Scientific Solutions'),
-        'contact_email': os.getenv('CONTACT_EMAIL', 'info@example.com'),
-        'contact_phone': os.getenv('CONTACT_PHONE', '+91-XXXXXXXXXX'),
+        'contact_email': os.getenv('CONTACT_EMAIL', 'surgicalandscientificsolutions@gmail.com'),
+        'contact_phone': os.getenv('CONTACT_PHONE', '7073484828'),
+        'landline': os.getenv('LANDLINE', '0141-4376908'),
         'whatsapp': os.getenv('WHATSAPP', ''),
-        'address': os.getenv('ADDRESS', ''),
+        'address': os.getenv('ADDRESS', 'Basement of Plot No B-1/8, Gandhi Path, Chitrakoot, Vaishali Nagar, Jaipur – 302021'),
+        'gstin': os.getenv('GSTIN', '08AHYPB0684J1ZV'),
+        'drug_license': os.getenv('DRUG_LICENSE', 'DRUG/2025-26/141185-141186'),
         'social_links': {
             'linkedin': os.getenv('LINKEDIN_URL', ''),
             'facebook': os.getenv('FACEBOOK_URL', '')

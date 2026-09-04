@@ -255,8 +255,8 @@ class Enquiry(db.Model):
         order_by='EnquiryMessage.created_at',
     )
     
-    def to_dict(self):
-        return {
+    def to_dict(self, include_messages=False):
+        data = {
             'id': self.id,
             'name': self.name,
             'email': self.email,
@@ -270,10 +270,12 @@ class Enquiry(db.Model):
             'reply_message': self.reply_message,
             'replied_at': self.replied_at.isoformat() if self.replied_at else None,
             'cart_items': self.cart_items or [],
-            'messages': [message.to_dict() for message in self.messages],
             'submitted_at': self.created_at.isoformat(),
             'updated_at': self.updated_at.isoformat()
         }
+        if include_messages:
+            data['messages'] = [message.to_dict() for message in self.messages]
+        return data
 
 
 class EnquiryMessage(db.Model):

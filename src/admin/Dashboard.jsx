@@ -4,17 +4,20 @@ import { Package, Users, MessageSquare, TrendingUp, ShoppingCart, IndianRupee } 
 import { Link } from 'react-router-dom';
 
 export function Dashboard() {
-  const [stats, setStats] = useState({ totalProducts: 0, totalSuppliers: 0, totalCategories: 0, newEnquiries: 0, activeCarts: 0, cartValue: 0, cartItems: 0 });
+  const [stats, setStats] = useState({ totalProducts: 0, totalSuppliers: 0, totalCategories: 0, newEnquiries: 0, inReviewEnquiries: 0, repliedEnquiries: 0, closedEnquiries: 0, activeCarts: 0, cartValue: 0, cartItems: 0 });
   const [activeCarts, setActiveCarts] = useState([]);
 
   useEffect(() => {
     const fetchStats = async () => {
       try {
-        const [products, suppliers, categories, enquiries] = await Promise.all([
+        const [products, suppliers, categories, enquiries, inReview, replied, closed] = await Promise.all([
           productsAPI.getAll({ limit: 1 }),
           suppliersAPI.getAll(1, 1),
           categoriesAPI.getAll(),
           enquiriesAPI.getAll({ status: 'submitted', limit: 1 }).catch(() => null),
+          enquiriesAPI.getAll({ status: 'in_review', limit: 1 }).catch(() => null),
+          enquiriesAPI.getAll({ status: 'replied', limit: 1 }).catch(() => null),
+          enquiriesAPI.getAll({ status: 'closed', limit: 1 }).catch(() => null),
         ]);
 
         setStats((current) => ({
@@ -23,6 +26,9 @@ export function Dashboard() {
           totalSuppliers:           suppliers?.data?.pagination?.total || 0,
           totalCategories:           Array.isArray(categories?.data) ? categories.data.length : 0,
           newEnquiries:           enquiries?.data?.pagination?.total || 0,
+          inReviewEnquiries:      inReview?.data?.pagination?.total || 0,
+          repliedEnquiries:       replied?.data?.pagination?.total || 0,
+          closedEnquiries:        closed?.data?.pagination?.total || 0,
         }));
       } catch (error) {
         console.error('Failed to fetch stats:', error);
@@ -66,6 +72,10 @@ export function Dashboard() {
     { title: 'Cart Value', value: `₹${stats.cartValue.toLocaleString('en-IN')}`, icon: IndianRupee, color: 'gold' },
     { title: 'Items In Carts', value: stats.cartItems, icon: TrendingUp, color: 'purple' },
   ];
+  const ticketTotal = stats.newEnquiries + stats.inReviewEnquiries + stats.repliedEnquiries + stats.closedEnquiries;
+  const newEnd = ticketTotal ? (stats.newEnquiries / ticketTotal) * 100 : 0;
+  const reviewEnd = ticketTotal ? newEnd + (stats.inReviewEnquiries / ticketTotal) * 100 : 0;
+  const repliedEnd = ticketTotal ? reviewEnd + (stats.repliedEnquiries / ticketTotal) * 100 : 0;
 
   return (
     <div className="space-y-6">
@@ -77,11 +87,25 @@ export function Dashboard() {
           const colorClasses = { blue: 'bg-primary/10 text-primary', green: 'bg-accent/20 text-primary', purple: 'bg-secondary text-primary', gold: 'bg-accent/30 text-primary' };
 
           return (
-            <div key={idx} className="rounded-xl border border-border bg-card p-5 shadow-sm sm:p-6">
+            <div key={idx} className="animate-fade-up rounded-xl border border-border bg-card p-5 shadow-sm sm:p-6" style={{ animationDelay: `${idx * 45}ms` }}>
               <div className="flex items-center justify-between">
                 <div>
                   <p className="text-sm font-medium text-muted-foreground">{card.title}</p>
                   <p className="mt-2 text-3xl font-bold text-primary">{card.value}</p>
+                </div>
+
+                <div className="grid gap-4 lg:grid-cols-2">
+                  <InsightCard title="Enquiry pipeline" subtitle="Current ticket distribution">
+                    <div className="flex items-center gap-6">
+                      <div className="relative grid h-32 w-32 shrink-0 place-items-center rounded-full" style={{ background: `conic-gradient(#3B131E 0 ${newEnd}%, #C9A227 ${newEnd}% ${reviewEnd}%, #10b981 ${reviewEnd}% ${repliedEnd}%, #e5e7eb ${repliedEnd}% 100%)` }}>
+                        <div className="grid h-20 w-20 place-items-center rounded-full bg-card text-center"><strong className="text-xl text-primary">{ticketTotal}</strong><span className="text-[10px] text-muted-foreground">tickets</span></div>
+                      </div>
+                      <div className="space-y-2 text-sm"><Legend color="bg-primary" label="New" value={stats.newEnquiries} /><Legend color="bg-accent" label="In review" value={stats.inReviewEnquiries} /><Legend color="bg-emerald-500" label="Replied" value={stats.repliedEnquiries} /><Legend color="bg-muted-foreground/40" label="Closed" value={stats.closedEnquiries} /></div>
+                    </div>
+                  </InsightCard>
+                  <InsightCard title="Cart activity" subtitle="Live customer selection signals">
+                    <div className="space-y-4"><Bar label="Active customers" value={stats.activeCarts} max={Math.max(stats.activeCarts, 10)} color="bg-primary" /><Bar label="Items selected" value={stats.cartItems} max={Math.max(stats.cartItems, 10)} color="bg-accent" /><Bar label="Estimated value" value={`₹${stats.cartValue.toLocaleString('en-IN')}`} rawValue={stats.cartValue} max={Math.max(stats.cartValue, 10000)} color="bg-emerald-500" /></div>
+                  </InsightCard>
                 </div>
                 <div className={`p-4 rounded-lg ${colorClasses[card.color]}`}>
                   <Icon size={24} />
@@ -163,4 +187,16 @@ export function Dashboard() {
       </div>
     </div>
   );
+}
+
+function InsightCard({ title, subtitle, children }) {
+  return <div className="animate-fade-up rounded-xl border border-border bg-card p-5 shadow-sm sm:p-6"><div className="mb-5"><h2 className="font-display text-lg font-bold text-primary">{title}</h2><p className="mt-1 text-xs text-muted-foreground">{subtitle}</p></div>{children}</div>;
+}
+
+function Legend({ color, label, value }) {
+  return <div className="flex items-center justify-between gap-5"><span className="flex items-center gap-2 text-muted-foreground"><span className={`h-2.5 w-2.5 rounded-full ${color}`} />{label}</span><strong className="text-primary">{value}</strong></div>;
+}
+
+function Bar({ label, value, rawValue = value, max, color }) {
+  return <div><div className="mb-1 flex justify-between text-xs"><span className="text-muted-foreground">{label}</span><strong className="text-primary">{value}</strong></div><div className="h-2 overflow-hidden rounded-full bg-muted"><div className={`h-full rounded-full ${color} transition-all duration-1000`} style={{ width: `${Math.min(100, (Number(rawValue || 0) / max) * 100)}%` }} /></div></div>;
 }

@@ -51,20 +51,18 @@ export default function Footer() {
             <ul className="space-y-3 text-sm">
               <li className="flex items-start gap-3">
                 <Phone className="h-4 w-4 mt-0.5 text-accent shrink-0" />
-                <a href="tel:+91 7877306409" className="hover:text-accent transition-colors">
-                  +91 7877306409
-                </a>
+                <div><a href="tel:+917073488248" className="block hover:text-accent transition-colors">7073484828</a><a href="tel:+911414376908" className="mt-1 block hover:text-accent transition-colors">0141-4376908</a></div>
               </li>
               <li className="flex items-start gap-3">
                 <Mail className="h-4 w-4 mt-0.5 text-accent shrink-0" />
-                <a href="mailto:info@sss-medical.com" className="hover:text-accent transition-colors">
-                  info@sss-medical.com
+                <a href="mailto:surgicalandscientificsolutions@gmail.com" className="hover:text-accent transition-colors">
+                  surgicalandscientificsolutions@gmail.com
                 </a>
               </li>
               <li className="flex items-start gap-3">
                 <MapPin className="h-4 w-4 mt-0.5 text-accent shrink-0" />
                 <span className="text-primary-foreground/55">
-                  India — serving healthcare institutions nationwide
+                  Basement of Plot No B-1/8, Gandhi Path, Chitrakoot, Vaishali Nagar, Jaipur – 302021
                 </span>
               </li>
             </ul>
@@ -74,6 +72,11 @@ export default function Footer() {
             >
               Request a Quote
             </Link>
+          </div>
+
+          <div className="mt-8 grid gap-2 text-xs text-primary-foreground/45 sm:grid-cols-2">
+            <span>GSTIN: 08AHYPB0684J1ZV</span>
+            <span>D.L. No.: DRUG/2025-26/141185-141186</span>
           </div>
         </div>
 
