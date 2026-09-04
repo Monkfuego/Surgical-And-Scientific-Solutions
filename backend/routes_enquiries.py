@@ -31,6 +31,10 @@ def _notification_recipients():
     return recipients or DEFAULT_NOTIFICATION_RECIPIENTS
 
 
+def _inbound_reply_email():
+    return os.getenv('INBOUND_REPLY_EMAIL') or os.getenv('MAIL_DEFAULT_SENDER') or os.getenv('MAIL_USERNAME')
+
+
 def _email_body(message):
     if message.is_multipart():
         for part in message.walk():
@@ -150,7 +154,7 @@ def submit_enquiry():
                 f'[Enquiry {enquiry.id}] We received your enquiry - Surgical & Scientific Solutions',
                 enquiry_acknowledgment_email(enquiry.name, enquiry.product, enquiry.id, enquiry.cart_items),
                 f'Hello {enquiry.name}, thank you for your enquiry. Your reference is {enquiry.id}. Our team will get back to you shortly.',
-                reply_to=os.getenv('INBOUND_REPLY_EMAIL', os.getenv('MAIL_DEFAULT_SENDER')),
+                reply_to=_inbound_reply_email(),
             )
         except Exception:
             current_app.logger.exception('Enquiry acknowledgment email failed for %s', enquiry.email)
@@ -254,7 +258,7 @@ def reply_to_enquiry(enquiry_id):
                 f'[Enquiry {enquiry.id}] Response from Surgical & Scientific Solutions',
                 enquiry_reply_email(enquiry, message, admin_name),
                 f'Hello {enquiry.name},\n\n{message}\n\nBest regards,\n{admin_name}\nSurgical And Scientific Solutions',
-                reply_to=os.getenv('INBOUND_REPLY_EMAIL', os.getenv('MAIL_DEFAULT_SENDER')),
+                reply_to=_inbound_reply_email(),
             )
         except Exception:
             current_app.logger.exception('Enquiry reply email failed for enquiry %s', enquiry_id)

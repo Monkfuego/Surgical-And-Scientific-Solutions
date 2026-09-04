@@ -44,17 +44,26 @@ def _cart_items(items):
     if not items:
         return ''
     rows = []
+    subtotal = 0
     for item in items:
         image = escape(str(item.get('image') or ''), quote=True)
+        quantity = max(1, int(item.get('quantity') or 1))
+        price = float(item.get('price') or 0)
+        line_total = price * quantity
+        subtotal += line_total
         image_html = (f'<img src="{image}" alt="" width="56" height="56" style="display:block;width:56px;height:56px;object-fit:cover;border-radius:6px;">'
                       if image else '<div style="width:56px;height:56px;background:#f4f4f5;border-radius:6px;"></div>')
         rows.append(
             f'<tr><td style="padding:8px 0;width:68px;">{image_html}</td>'
             f'<td style="padding:8px 12px;font-size:13px;color:#1f2937;">{escape(str(item.get("name") or "Product"))}'
-            f'<div style="font-size:12px;color:#6b7280;margin-top:3px;">Quantity: {escape(str(item.get("quantity") or 1))}</div></td></tr>'
+            f'<div style="font-size:12px;color:#6b7280;margin-top:3px;">Quantity: {quantity} · Unit price: ₹{price:,.2f}</div></td>'
+            f'<td style="padding:8px 0;text-align:right;font-size:13px;font-weight:bold;color:{BRAND_COLOR};white-space:nowrap;">₹{line_total:,.2f}</td></tr>'
         )
-    return ('<div style="margin-top:20px;"><div style="font-size:11px;color:#6b7280;text-transform:uppercase;letter-spacing:1px;margin-bottom:8px;">Quote items</div>'
-            '<table style="width:100%;border-collapse:collapse;">' + ''.join(rows) + '</table></div>')
+    return (f'<div style="margin-top:20px;"><div style="font-size:11px;color:#6b7280;text-transform:uppercase;letter-spacing:1px;margin-bottom:8px;">Quote items</div>'
+            '<table style="width:100%;border-collapse:collapse;">' + ''.join(rows) +
+            f'<tr><td colspan="2" style="padding:12px 0 0;border-top:1px solid #e5e7eb;text-align:right;font-size:13px;font-weight:bold;color:{BRAND_COLOR};">Estimated subtotal</td>'
+            f'<td style="padding:12px 0 0;border-top:1px solid #e5e7eb;text-align:right;font-size:15px;font-weight:bold;color:{BRAND_COLOR};white-space:nowrap;">₹{subtotal:,.2f}</td></tr>'
+            '</table></div>')
 
 
 def verification_email(name, code):

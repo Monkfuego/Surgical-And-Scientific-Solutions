@@ -210,10 +210,13 @@ export function EnquiriesManagement() {
                           {item.image ? <img src={item.image} alt="" className="h-12 w-12 rounded object-cover" /> : <div className="h-12 w-12 rounded bg-muted" />}
                           <div className="min-w-0 flex-1">
                             <p className="truncate text-sm font-semibold text-primary">{item.name}</p>
-                            <p className="text-xs text-muted-foreground">Quantity: {item.quantity}</p>
+                            <p className="text-xs text-muted-foreground">Quantity: {item.quantity} · ₹{(Number(item.price || 0) * Number(item.quantity || 1)).toLocaleString('en-IN')}</p>
                           </div>
                         </div>
                       ))}
+                      <div className="flex justify-end border-t border-accent/20 pt-3 text-sm font-bold text-primary">
+                        Estimated subtotal: ₹{selected.cart_items.reduce((sum, item) => sum + Number(item.price || 0) * Number(item.quantity || 1), 0).toLocaleString('en-IN')}
+                      </div>
                     </div>
                   </div>
                 )}
