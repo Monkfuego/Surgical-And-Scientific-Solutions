@@ -467,13 +467,13 @@ export function ProductsManagement() {
 
       {/* Product Form */}
       {showForm && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-hidden bg-primary/35 p-2 backdrop-blur-[2px] sm:p-6" role="dialog" aria-modal="true" aria-label={editingId ? 'Edit product' : 'Add product'} onMouseDown={(event) => {
+        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-hidden bg-primary/35 p-2 backdrop-blur-[2px] sm:p-6" role="dialog" aria-modal="true" aria-label={editingId ? 'Edit product' : 'Add product'} onClick={(event) => {
           if (event.target === event.currentTarget) {
             setShowForm(false);
             setEditingId(null);
           }
         }}>
-          <div className="w-full max-w-6xl" onMouseDown={(event) => event.stopPropagation()}>
+          <div className="w-full max-w-6xl" onClick={(event) => event.stopPropagation()}>
             <ProductForm
               formData={formData}
               setFormData={setFormData}
@@ -998,6 +998,7 @@ function ProductForm({
               accept="image/jpeg,image/png,image/webp"
               multiple
               onChange={onImageSelection}
+              onClick={(event) => event.stopPropagation()}
               disabled={uploadingImages || imagePreviews.length >= MAX_PRODUCT_IMAGES}
               className="sr-only"
             />
