@@ -994,7 +994,7 @@ function ProductForm({
               {(formData.variant_attributes || []).map((attr, index) => (
                 <div key={index} className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
                   <Input label="Attribute name" value={attr.name} onChange={(e) => updateVariantAttribute(index, { name: e.target.value })} placeholder="Size, Finish, Pack" />
-                  <Input label="Values (comma separated)" value={(attr.values || []).join(', ')} onChange={(e) => updateVariantAttribute(index, { values: e.target.value.split(',').map((v) => v.trim()).filter(Boolean) })} />
+                  <Input label="Values (comma separated)" value={(attr.values || []).join(', ')} onChange={(e) => updateVariantAttribute(index, { values: e.target.value.split(',').map((value) => value.trim()) })} />
                   <button type="button" onClick={() => removeVariantAttribute(index)} className="mb-0.5 inline-flex h-10 items-center justify-center rounded-md px-3 text-primary hover:bg-muted" aria-label={`Remove ${attr.name || 'variant attribute'}`}>
                     <Trash2 size={16} />
                   </button>
