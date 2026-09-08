@@ -123,8 +123,14 @@ export default function Home() {
       </Section>
 
       {suppliers.length > 0 && <Section eyebrow="Our Network" title="Brands & suppliers">
-        <div className="grid grid-cols-2 divide-x divide-y divide-border border-y border-border sm:grid-cols-3 lg:grid-cols-6 lg:divide-y-0">
-          {suppliers.map((supplier) => <Link key={supplier.id} to={`/products?supplier=${supplier.id}`} className="px-4 py-4 text-center font-display text-sm font-semibold text-primary transition-colors hover:text-accent">{supplier.name || supplier.company}</Link>)}
+        <div className="grid gap-x-5 gap-y-6 sm:grid-cols-2 lg:grid-cols-3">
+          {suppliers.map((supplier) => <Link key={supplier.id} to={`/products?supplier=${supplier.id}`} className="group relative flex min-h-28 items-center gap-4 px-5 py-5 text-left transition-colors hover:bg-muted/30">
+            <span className="grid h-14 w-24 shrink-0 place-items-center overflow-hidden rounded-md bg-white p-2 ring-1 ring-border/60">
+              {supplier.logo_url ? <img src={supplier.logo_url} alt={`${supplier.name || supplier.company} logo`} loading="lazy" className="max-h-full max-w-full object-contain transition-transform duration-300 group-hover:scale-105" /> : <span className="font-display text-lg font-bold text-primary/30">{(supplier.name || supplier.company || "S").slice(0, 1).toUpperCase()}</span>}
+            </span>
+            <span className="min-w-0"><span className="block font-display text-sm font-semibold text-primary transition-colors group-hover:text-accent">{supplier.name || supplier.company}</span><span className="mt-1 block text-xs text-muted-foreground">View supplier products</span></span>
+            <span aria-hidden="true" className="pointer-events-none absolute inset-x-5 bottom-0 h-0.5 bg-gradient-to-r from-transparent via-border/80 to-transparent" />
+          </Link>)}
         </div>
       </Section>}
 

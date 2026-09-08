@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { suppliersAPI } from './api';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
-import { Trash2, Edit2, Plus } from 'lucide-react';
+import { Trash2, Edit2, Plus, Upload, Image as ImageIcon } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 
 export function SuppliersManagement() {
@@ -13,6 +13,10 @@ export function SuppliersManagement() {
   const [totalPages, setTotalPages] = useState(1);
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState(null);
+  const [logoFile, setLogoFile] = useState(null);
+  const [logoPreview, setLogoPreview] = useState('');
+  const [uploadingLogo, setUploadingLogo] = useState(false);
+  const [logoProgress, setLogoProgress] = useState(0);
   const [formData, setFormData] = useState({
     name: '',
     company: '',
@@ -21,6 +25,7 @@ export function SuppliersManagement() {
     address: '',
     tax_id: '',
     payment_terms: '',
+    logo_url: '',
   });
 
   const fetchSuppliers = async () => {
@@ -56,6 +61,13 @@ export function SuppliersManagement() {
       if (!savedSupplier) {
         throw new Error('The supplier could not be saved');
       }
+      if (logoFile) {
+        setUploadingLogo(true);
+        setLogoProgress(0);
+        const logoResponse = await suppliersAPI.uploadLogo(savedSupplier.id, logoFile, setLogoProgress);
+        savedSupplier = logoResponse?.data || savedSupplier;
+        setUploadingLogo(false);
+      }
       setSuppliers((current) => {
         if (editingId) {
           return current.map((supplier) => supplier.id === editingId ? savedSupplier : supplier);
@@ -64,6 +76,9 @@ export function SuppliersManagement() {
       });
       setShowForm(false);
       setEditingId(null);
+      setLogoFile(null);
+      setLogoPreview('');
+      setLogoProgress(0);
       setFormData({
         name: '',
         company: '',
@@ -72,15 +87,19 @@ export function SuppliersManagement() {
         address: '',
         tax_id: '',
         payment_terms: '',
+        logo_url: '',
       });
       await fetchSuppliers();
     } catch (error) {
+      setUploadingLogo(false);
       toast.error(error.message || 'Failed to save supplier');
     }
   };
 
   const handleEdit = (supplier) => {
     setFormData(supplier);
+    setLogoFile(null);
+    setLogoPreview(supplier.logo_url || '');
     setEditingId(supplier.id);
     setShowForm(true);
   };
@@ -124,7 +143,10 @@ export function SuppliersManagement() {
               address: '',
               tax_id: '',
               payment_terms: '',
+              logo_url: '',
             });
+            setLogoFile(null);
+            setLogoPreview('');
           }}
           className="w-full bg-primary text-primary-foreground hover:bg-primary/90 sm:w-auto"
         >
@@ -179,6 +201,25 @@ export function SuppliersManagement() {
               value={formData.payment_terms}
               onChange={(e) => setFormData({ ...formData, payment_terms: e.target.value })}
             />
+            <div className="sm:col-span-2">
+              <label htmlFor="supplier-logo" className="block text-sm font-medium text-foreground">Optional brand / supplier logo</label>
+              <div className="mt-2 flex flex-wrap items-center gap-4">
+                <div className="grid h-16 w-28 place-items-center overflow-hidden rounded-md border border-border bg-muted/40">
+                  {logoPreview ? <img src={logoPreview} alt="" className="max-h-full max-w-full object-contain" /> : <ImageIcon size={22} className="text-muted-foreground" />}
+                </div>
+                <label htmlFor="supplier-logo" className="inline-flex cursor-pointer items-center gap-2 rounded-md border border-border px-3 py-2 text-sm font-semibold text-primary hover:border-accent">
+                  <Upload size={16} /> Choose logo
+                  <input id="supplier-logo" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" className="sr-only" onChange={(event) => {
+                    const file = event.target.files?.[0];
+                    if (!file) return;
+                    setLogoFile(file);
+                    setLogoPreview(URL.createObjectURL(file));
+                  }} />
+                </label>
+                <span className="text-xs text-muted-foreground">Optional. PNG, JPG, WebP or SVG.</span>
+              </div>
+              {uploadingLogo && <div className="mt-3 h-2 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-accent transition-[width]" style={{ width: `${logoProgress}%` }} /></div>}
+            </div>
             <div className="flex gap-2 sm:col-span-2">
               <Button type="submit" className="bg-primary text-primary-foreground hover:bg-primary/90">
                 {editingId ? 'Update' : 'Create'}
@@ -205,7 +246,7 @@ export function SuppliersManagement() {
           <table className="w-full">
             <thead className="border-b border-border bg-secondary/60">
               <tr>
-                <th className="px-6 py-3 text-left text-sm font-semibold">Name</th>
+                <th className="px-6 py-3 text-left text-sm font-semibold">Brand</th>
                 <th className="px-6 py-3 text-left text-sm font-semibold">Company</th>
                 <th className="px-6 py-3 text-left text-sm font-semibold">Email</th>
                 <th className="px-6 py-3 text-left text-sm font-semibold">Phone</th>
@@ -215,7 +256,7 @@ export function SuppliersManagement() {
             <tbody>
               {suppliers.map((supplier) => (
                 <tr key={supplier.id} className="border-b border-border hover:bg-muted/50">
-                  <td className="px-6 py-4">{supplier.name}</td>
+                  <td className="px-6 py-4"><div className="flex items-center gap-3"><div className="grid h-10 w-16 place-items-center overflow-hidden rounded border border-border bg-muted/30">{supplier.logo_url ? <img src={supplier.logo_url} alt="" className="max-h-full max-w-full object-contain" /> : <ImageIcon size={16} className="text-muted-foreground" />}</div><span>{supplier.name}</span></div></td>
                   <td className="px-6 py-4">{supplier.company}</td>
                   <td className="px-6 py-4">{supplier.email || '-'}</td>
                   <td className="px-6 py-4">{supplier.phone || '-'}</td>

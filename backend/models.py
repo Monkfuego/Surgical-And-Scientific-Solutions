@@ -101,6 +101,7 @@ class Supplier(db.Model):
     address = db.Column(db.Text)
     tax_id = db.Column(db.String(100))
     payment_terms = db.Column(db.String(255))
+    logo_url = db.Column(db.String(500))
     
     # Relationships
     products = db.relationship('Product', backref='supplier', lazy=True)
@@ -118,6 +119,7 @@ class Supplier(db.Model):
             'address': self.address,
             'tax_id': self.tax_id,
             'payment_terms': self.payment_terms,
+            'logo_url': self.logo_url,
             'created_at': self.created_at.isoformat()
         }
 

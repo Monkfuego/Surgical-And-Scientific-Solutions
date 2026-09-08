@@ -129,6 +129,8 @@ def create_app(config_name=None):
         ):
             if name not in product_columns:
                 db.session.execute(db.text(f'ALTER TABLE products ADD COLUMN {name} {definition}'))
+        if 'logo_url' not in {column['name'] for column in sqlalchemy_inspect(db.engine).get_columns('suppliers')}:
+            db.session.execute(db.text('ALTER TABLE suppliers ADD COLUMN logo_url VARCHAR(500)'))
         db.session.commit()
         default_categories = [
             ('patient-care', 'Patient Assessment & Care'),

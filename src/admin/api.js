@@ -361,6 +361,13 @@ export const suppliersAPI = {
       body: JSON.stringify(data),
     }),
 
+  uploadLogo: (id, file, onProgress) => {
+    const body = new FormData();
+    body.append('logo', file);
+    const token = getToken();
+    return uploadWithProgress(`/admin/suppliers/${id}/logo`, body, onProgress, token ? { Authorization: `Bearer ${token}` } : {});
+  },
+
   delete: (id) =>
     apiFetch(`/admin/suppliers/${id}`, {
       method: 'DELETE',
