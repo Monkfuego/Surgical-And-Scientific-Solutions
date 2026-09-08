@@ -467,7 +467,7 @@ export function ProductsManagement() {
 
       {/* Product Form */}
       {showForm && (
-        <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-primary/35 p-2 backdrop-blur-[2px] sm:p-6" role="dialog" aria-modal="true" aria-label={editingId ? 'Edit product' : 'Add product'} onMouseDown={(event) => {
+        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-hidden bg-primary/35 p-2 backdrop-blur-[2px] sm:p-6" role="dialog" aria-modal="true" aria-label={editingId ? 'Edit product' : 'Add product'} onMouseDown={(event) => {
           if (event.target === event.currentTarget) {
             setShowForm(false);
             setEditingId(null);
@@ -708,9 +708,21 @@ function ProductForm({
   }));
   const generateVariants = () => {
     const attributes = (formData.variant_attributes || [])
-      .map((attr) => ({ ...attr, name: attr.name.trim(), values: (attr.values || []).filter(Boolean) }))
+      .map((attr) => ({
+        ...attr,
+        name: String(attr.name || '').trim(),
+        values: [...new Set((attr.values || []).map((value) => String(value).trim()).filter(Boolean))],
+      }))
       .filter((attr) => attr.name && attr.values.length);
-    if (!attributes.length) return;
+    if (!attributes.length) {
+      toast.error('Add at least one attribute with a value before generating combinations');
+      return;
+    }
+    const names = attributes.map((attribute) => attribute.name.toLowerCase());
+    if (new Set(names).size !== names.length) {
+      toast.error('Each variant attribute must have a unique name');
+      return;
+    }
     const combinations = attributes.reduce((result, attr) => result.flatMap((combination) => attr.values.map((value) => ({ ...combination, [attr.name]: value }))), [{}]);
     const existing = new Map((formData.variants || []).map((variant) => [JSON.stringify(variant.attributes || {}), variant]));
     setFormData((current) => ({
@@ -812,7 +824,7 @@ function ProductForm({
         <div>
           <h4 className="font-semibold text-gray-900 mb-4">Pricing</h4>
           <div className="grid grid-cols-1 gap-4 mb-4 sm:grid-cols-2">
-            <div>
+            {!formData.has_variants && <div>
               <label htmlFor="product-pricing-type" className="block text-sm font-medium mb-2">Pricing Type</label>
               <select id="product-pricing-type"
                 value={formData.pricing_type}
@@ -828,7 +840,7 @@ function ProductForm({
                 <option value="fixed">Fixed Price</option>
                 <option value="tiered">Tiered Pricing</option>
               </select>
-            </div>
+            </div>}
 
             {!formData.has_variants ? (
                 <div className="grid gap-4 sm:grid-cols-2">
@@ -836,7 +848,7 @@ function ProductForm({
                   <Input label="SSS Price" type="number" min="0" step="0.01" value={formData.selling_price} onChange={(e) => setFormData({ ...formData, selling_price: e.target.value, base_price: e.target.value })} />
                 </div>
               ) : (
-                <p className="rounded-lg bg-muted/50 p-3 text-sm text-muted-foreground">Prices are defined separately for each variant below.</p>
+                <p className="rounded-lg bg-muted/50 p-3 text-sm text-muted-foreground sm:col-span-2">Prices are defined separately inside each variant combination below.</p>
               )}
           </div>
 

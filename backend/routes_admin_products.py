@@ -65,12 +65,21 @@ def _normalise_prices(data):
     return mrp, selling
 
 def _normalise_variants(variants):
+    if variants is None:
+        return []
+    if not isinstance(variants, list):
+        raise ValueError('Variants must be provided as a list')
     normalized = []
     seen_skus = set()
     for index, variant in enumerate(variants or [], start=1):
+        if not isinstance(variant, dict):
+            raise ValueError(f'Variant {index} must be an object')
+        raw_attributes = variant.get('attributes') or {}
+        if not isinstance(raw_attributes, dict):
+            raise ValueError(f'Variant {index}: attributes must be an object')
         attributes = {
             str(key).strip(): str(value).strip()
-            for key, value in (variant.get('attributes') or {}).items()
+            for key, value in raw_attributes.items()
             if str(key).strip() and str(value).strip()
         }
         sku = str(variant.get('sku') or '').strip()
@@ -80,8 +89,12 @@ def _normalise_variants(variants):
             seen_skus.add(sku.lower())
         mrp = variant.get('mrp_price', variant.get('mrp'))
         selling = variant.get('selling_price', variant.get('price'))
-        mrp = float(mrp) if mrp not in (None, '') else None
-        selling = float(selling) if selling not in (None, '') else None
+        try:
+            mrp = float(mrp) if mrp not in (None, '') else None
+            selling = float(selling) if selling not in (None, '') else None
+            stock = max(0, int(variant.get('stock') or 0))
+        except (TypeError, ValueError) as error:
+            raise ValueError(f'Variant {index}: price and stock must be valid numbers') from error
         if mrp is not None and selling is not None and selling > mrp:
             raise ValueError(f'Variant {index}: SSS price cannot be higher than MRP')
         normalized.append({
@@ -91,7 +104,7 @@ def _normalise_variants(variants):
             'mrp_price': mrp,
             'selling_price': selling,
             'price': selling,
-            'stock': max(0, int(variant.get('stock') or 0)),
+            'stock': stock,
         })
     return normalized
 
@@ -300,6 +313,9 @@ def update_product(product_id):
         invalidate_public_cache('products:', 'product:')
         
         return success_response(product.to_dict(), 'Product updated successfully')
+    except (TypeError, ValueError) as error:
+        db.session.rollback()
+        return error_response(str(error), 400)
     except Exception as e:
         db.session.rollback()
         return error_response(str(e), 500)
