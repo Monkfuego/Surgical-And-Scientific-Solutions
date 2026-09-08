@@ -102,6 +102,7 @@ export function ProductsManagement() {
   const [newTier, setNewTier] = useState({ min_qty: '', max_qty: '', price: '' });
   const [uploadingImages, setUploadingImages] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
+  const [savingProduct, setSavingProduct] = useState(false);
   const [selectedImages, setSelectedImages] = useState([]);
   const [imagePreviews, setImagePreviews] = useState([]);
   const [existingImages, setExistingImages] = useState([]);
@@ -190,6 +191,7 @@ export function ProductsManagement() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     try {
+      setSavingProduct(true);
       const submitData = {
         ...formData,
         slug: formData.slug.trim() || formData.name.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''),
@@ -217,6 +219,7 @@ export function ProductsManagement() {
         await productsAPI.uploadImages(productId, selectedImages, setUploadProgress);
         setUploadingImages(false);
       }
+      setSavingProduct(false);
       setShowForm(false);
       setEditingId(null);
       resetForm();
@@ -225,6 +228,7 @@ export function ProductsManagement() {
       fetchData();
     } catch (error) {
       setUploadingImages(false);
+      setSavingProduct(false);
       setUploadProgress(0);
       toast.error(error.message || 'Failed to save product');
     }
@@ -500,6 +504,7 @@ export function ProductsManagement() {
               onImageSelection={handleImageSelection}
               onRemoveSelectedImage={removeSelectedImage}
               uploadingImages={uploadingImages}
+              savingProduct={savingProduct}
               uploadProgress={uploadProgress}
               existingImages={existingImages}
               onDeleteExistingImage={handleDeleteExistingImage}
@@ -678,6 +683,7 @@ function ProductForm({
   onImageSelection,
   onRemoveSelectedImage,
   uploadingImages,
+  savingProduct,
   uploadProgress,
   existingImages,
   onDeleteExistingImage,
@@ -1133,8 +1139,8 @@ function ProductForm({
 
         {/* Submit */}
         <div className="flex gap-2 pt-4 border-t">
-          <Button type="submit" className="bg-green-600 text-white">
-            {editingId ? 'Update' : 'Create'} Product
+          <Button type="submit" disabled={savingProduct} className="bg-green-600 text-white disabled:cursor-wait disabled:opacity-70">
+            {savingProduct ? (uploadingImages ? `Uploading images (${uploadProgress}%)` : 'Saving product...') : `${editingId ? 'Update' : 'Create'} Product`}
           </Button>
           <Button type="button" onClick={onCancel} variant="outline">
             Cancel
