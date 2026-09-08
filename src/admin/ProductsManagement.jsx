@@ -106,6 +106,23 @@ export function ProductsManagement() {
   const [imagePreviews, setImagePreviews] = useState([]);
   const [existingImages, setExistingImages] = useState([]);
 
+  useEffect(() => {
+    if (!showForm) return undefined;
+    const closeOnEscape = (event) => {
+      if (event.key === 'Escape') {
+        setShowForm(false);
+        setEditingId(null);
+      }
+    };
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    window.addEventListener('keydown', closeOnEscape);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener('keydown', closeOnEscape);
+    };
+  }, [showForm]);
+
   const fetchData = async () => {
     try {
       setLoading(true);
@@ -450,36 +467,45 @@ export function ProductsManagement() {
 
       {/* Product Form */}
       {showForm && (
-        <ProductForm
-          formData={formData}
-          setFormData={setFormData}
-          onSubmit={handleSubmit}
-          onCancel={() => {
+        <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-primary/35 p-2 backdrop-blur-[2px] sm:p-6" role="dialog" aria-modal="true" aria-label={editingId ? 'Edit product' : 'Add product'} onMouseDown={(event) => {
+          if (event.target === event.currentTarget) {
             setShowForm(false);
             setEditingId(null);
-            clearSelectedImages();
-            setExistingImages([]);
-            resetForm();
-          }}
-          suppliers={suppliers}
-          categories={categories}
-          newAttribute={newAttribute}
-          setNewAttribute={setNewAttribute}
-          onAddAttribute={handleAddAttribute}
-          onRemoveAttribute={handleRemoveAttribute}
-          newTier={newTier}
-          setNewTier={setNewTier}
-          onAddTier={handleAddTier}
-          onRemoveTier={handleRemoveTier}
-          editingId={editingId}
-          imagePreviews={imagePreviews}
-          onImageSelection={handleImageSelection}
-          onRemoveSelectedImage={removeSelectedImage}
-          uploadingImages={uploadingImages}
-          uploadProgress={uploadProgress}
-          existingImages={existingImages}
-          onDeleteExistingImage={handleDeleteExistingImage}
-        />
+          }
+        }}>
+          <div className="w-full max-w-6xl" onMouseDown={(event) => event.stopPropagation()}>
+            <ProductForm
+              formData={formData}
+              setFormData={setFormData}
+              onSubmit={handleSubmit}
+              onCancel={() => {
+                setShowForm(false);
+                setEditingId(null);
+                clearSelectedImages();
+                setExistingImages([]);
+                resetForm();
+              }}
+              suppliers={suppliers}
+              categories={categories}
+              newAttribute={newAttribute}
+              setNewAttribute={setNewAttribute}
+              onAddAttribute={handleAddAttribute}
+              onRemoveAttribute={handleRemoveAttribute}
+              newTier={newTier}
+              setNewTier={setNewTier}
+              onAddTier={handleAddTier}
+              onRemoveTier={handleRemoveTier}
+              editingId={editingId}
+              imagePreviews={imagePreviews}
+              onImageSelection={handleImageSelection}
+              onRemoveSelectedImage={removeSelectedImage}
+              uploadingImages={uploadingImages}
+              uploadProgress={uploadProgress}
+              existingImages={existingImages}
+              onDeleteExistingImage={handleDeleteExistingImage}
+            />
+          </div>
+        </div>
       )}
 
       {/* Products Table */}
@@ -693,12 +719,15 @@ function ProductForm({
     }));
   };
   return (
-    <div className="rounded-xl border border-border bg-card p-4 shadow-sm max-h-[80vh] overflow-y-auto sm:p-6">
-      <h3 className="text-lg font-bold mb-6">
+    <div className="flex max-h-[calc(100vh-1rem)] flex-col overflow-hidden rounded-xl border border-border bg-card p-4 shadow-2xl sm:max-h-[calc(100vh-3rem)] sm:p-6">
+      <div className="mb-4 flex shrink-0 items-center justify-between gap-4 border-b border-border pb-4">
+        <h3 className="text-lg font-bold">
         {editingId ? 'Edit Product' : 'Add New Product'}
-      </h3>
+        </h3>
+        <button type="button" onClick={onCancel} aria-label="Close product form" className="rounded-md p-2 text-muted-foreground transition-colors hover:bg-muted hover:text-primary"><X size={20} /></button>
+      </div>
 
-      <form onSubmit={onSubmit} className="space-y-6">
+      <form onSubmit={onSubmit} className="min-h-0 space-y-6 overflow-y-auto pr-1 sm:pr-2">
         {/* Basic Info */}
         <div>
           <label className="mb-4 flex items-start gap-3 rounded-lg border border-accent/30 bg-accent/10 p-4 text-sm font-semibold text-primary">
