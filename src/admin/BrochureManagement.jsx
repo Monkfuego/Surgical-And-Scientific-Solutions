@@ -8,6 +8,7 @@ export function BrochureManagement() {
   const [file, setFile] = React.useState(null);
   const [currentUrl, setCurrentUrl] = React.useState('');
   const [uploading, setUploading] = React.useState(false);
+  const [progress, setProgress] = React.useState(0);
 
   React.useEffect(() => {
     settingsAPI.getPublic()
@@ -22,8 +23,9 @@ export function BrochureManagement() {
       return;
     }
     setUploading(true);
+    setProgress(0);
     try {
-      const response = await settingsAPI.uploadBrochure(file);
+      const response = await settingsAPI.uploadBrochure(file, setProgress);
       setCurrentUrl(response?.data?.url || '');
       setFile(null);
       event.target.reset();
@@ -32,6 +34,7 @@ export function BrochureManagement() {
       toast.error(error.message || 'Unable to upload brochure');
     } finally {
       setUploading(false);
+      setProgress(0);
     }
   };
 
@@ -60,6 +63,7 @@ export function BrochureManagement() {
           <Upload size={16} className="mr-2" />
           {uploading ? 'Uploading...' : 'Upload brochure'}
         </Button>
+        {uploading && <UploadProgress value={progress} />}
         {currentUrl && (
           <div className="flex items-center justify-between gap-3 border-t border-border pt-4 text-sm">
             <span className="flex min-w-0 items-center gap-2 text-muted-foreground"><FileText size={16} className="shrink-0 text-accent" /> Current brochure</span>
@@ -67,6 +71,15 @@ export function BrochureManagement() {
           </div>
         )}
       </form>
+    </div>
+  );
+}
+
+function UploadProgress({ value }) {
+  return (
+    <div className="rounded-md border border-accent/30 bg-accent/10 p-3">
+      <div className="flex justify-between text-xs font-semibold text-primary"><span>Uploading brochure</span><span>{value}%</span></div>
+      <div className="mt-2 h-2 overflow-hidden rounded-full bg-background"><div className="h-full rounded-full bg-accent transition-[width] duration-200" style={{ width: `${value}%` }} /></div>
     </div>
   );
 }

@@ -3,6 +3,7 @@ Products API routes
 """
 from flask import Blueprint, request
 from sqlalchemy.orm import selectinload
+from sqlalchemy import func
 from models import Product, Category, db
 from cache_utils import cached_public_response
 from utils import success_response, error_response, paginate, admin_required, invalidate_public_cache
@@ -60,13 +61,13 @@ def _get_products_payload(category, subcategory, q, featured, page, limit, suppl
     if availability:
         query = query.filter_by(availability=availability)
     if min_price is not None:
-        query = query.filter(Product.base_price >= min_price)
+        query = query.filter(func.coalesce(Product.selling_price, Product.base_price) >= min_price)
     if max_price is not None:
-        query = query.filter(Product.base_price <= max_price)
+        query = query.filter(func.coalesce(Product.selling_price, Product.base_price) <= max_price)
     if sort == 'price_asc':
-        query = query.order_by(Product.base_price.asc())
+        query = query.order_by(func.coalesce(Product.selling_price, Product.base_price).asc())
     elif sort == 'price_desc':
-        query = query.order_by(Product.base_price.desc())
+        query = query.order_by(func.coalesce(Product.selling_price, Product.base_price).desc())
     elif sort == 'name_asc':
         query = query.order_by(Product.name.asc())
     elif sort == 'name_desc':

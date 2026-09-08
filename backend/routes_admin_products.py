@@ -53,6 +53,48 @@ def save_upload_file(file):
     )
     return result['secure_url']
 
+def _normalise_prices(data):
+    """Keep legacy base_price working while exposing MRP and SSS selling price."""
+    mrp = data.get('mrp_price')
+    selling = data.get('selling_price')
+    legacy = data.get('base_price')
+    mrp = float(mrp) if mrp not in (None, '') else (float(legacy) if legacy not in (None, '') else None)
+    selling = float(selling) if selling not in (None, '') else (float(legacy) if legacy not in (None, '') else None)
+    if mrp is not None and selling is not None and selling > mrp:
+        raise ValueError('SSS price cannot be higher than MRP')
+    return mrp, selling
+
+def _normalise_variants(variants):
+    normalized = []
+    seen_skus = set()
+    for index, variant in enumerate(variants or [], start=1):
+        attributes = {
+            str(key).strip(): str(value).strip()
+            for key, value in (variant.get('attributes') or {}).items()
+            if str(key).strip() and str(value).strip()
+        }
+        sku = str(variant.get('sku') or '').strip()
+        if sku and sku.lower() in seen_skus:
+            raise ValueError(f'Duplicate variant SKU: {sku}')
+        if sku:
+            seen_skus.add(sku.lower())
+        mrp = variant.get('mrp_price', variant.get('mrp'))
+        selling = variant.get('selling_price', variant.get('price'))
+        mrp = float(mrp) if mrp not in (None, '') else None
+        selling = float(selling) if selling not in (None, '') else None
+        if mrp is not None and selling is not None and selling > mrp:
+            raise ValueError(f'Variant {index}: SSS price cannot be higher than MRP')
+        normalized.append({
+            **variant,
+            'sku': sku,
+            'attributes': attributes,
+            'mrp_price': mrp,
+            'selling_price': selling,
+            'price': selling,
+            'stock': max(0, int(variant.get('stock') or 0)),
+        })
+    return normalized
+
 @admin_products_bp.route('', methods=['GET'])
 @admin_required
 def get_products():
@@ -135,6 +177,11 @@ def create_product():
         if data.get('supplier_id') and not Supplier.query.get(data['supplier_id']):
             return error_response('Supplier not found', 404)
         
+        mrp_price, selling_price = _normalise_prices(data)
+        variants = _normalise_variants(data.get('variants', []))
+        if data.get('has_variants') and not variants:
+            raise ValueError('Add at least one variant or turn off product variants')
+
         # Create product
         product = Product(
             name=data['name'],
@@ -146,7 +193,9 @@ def create_product():
             short_description=data.get('short_description'),
             full_description=data.get('full_description'),
             pricing_type=data.get('pricing_type', 'fixed'),
-            base_price=data.get('base_price'),
+            base_price=selling_price,
+            mrp_price=mrp_price,
+            selling_price=selling_price,
             moq_enabled=data.get('moq_enabled', False),
             moq_quantity=data.get('moq_quantity', 1),
             stock_quantity=data.get('stock_quantity', 0),
@@ -156,7 +205,7 @@ def create_product():
             attributes=data.get('attributes', [])
             ,has_variants=data.get('has_variants', False)
             ,variant_attributes=data.get('variant_attributes', [])
-            ,variants=data.get('variants', [])
+            ,variants=variants
         )
         
         db.session.add(product)
@@ -204,7 +253,17 @@ def update_product(product_id):
         
         # Pricing
         product.pricing_type = data.get('pricing_type', product.pricing_type)
-        product.base_price = data.get('base_price', product.base_price)
+        mrp_price, selling_price = _normalise_prices({
+            'mrp_price': data.get('mrp_price', product.mrp_price),
+            'selling_price': data.get('selling_price', product.selling_price),
+            'base_price': data.get('base_price', product.base_price),
+        })
+        variants = _normalise_variants(data.get('variants', product.variants or []))
+        if data.get('has_variants', product.has_variants) and not variants:
+            raise ValueError('Add at least one variant or turn off product variants')
+        product.base_price = selling_price
+        product.mrp_price = mrp_price
+        product.selling_price = selling_price
         
         # MOQ
         product.moq_enabled = data.get('moq_enabled', product.moq_enabled)
@@ -220,7 +279,7 @@ def update_product(product_id):
         product.attributes = data.get('attributes', product.attributes)
         product.has_variants = data.get('has_variants', product.has_variants)
         product.variant_attributes = data.get('variant_attributes', product.variant_attributes)
-        product.variants = data.get('variants', product.variants)
+        product.variants = variants
         
         # Update pricing tiers if pricing_type is 'tiered'
         if product.pricing_type == 'tiered' and data.get('pricing_tiers'):

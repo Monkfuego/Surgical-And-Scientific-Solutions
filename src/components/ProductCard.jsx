@@ -5,6 +5,13 @@ import { getCategory } from "@/lib/categories";
 import { Image } from "@/components/ui/image";
 import { useCart } from "@/lib/cartContext";
 
+const getPrice = (product) => ({
+  mrp: Number(product.mrp_price ?? product.variants?.map((variant) => variant.mrp_price ?? variant.mrp).filter(Boolean).sort((a, b) => a - b)[0] ?? product.base_price ?? product.price ?? 0),
+  selling: Number(product.selling_price ?? product.variants?.map((variant) => variant.selling_price ?? variant.price).filter(Boolean).sort((a, b) => a - b)[0] ?? product.base_price ?? product.price ?? 0),
+});
+
+const discountPercent = (mrp, selling) => mrp > selling && mrp > 0 ? Math.round(((mrp - selling) / mrp) * 100) : 0;
+
 export default function ProductCard({ product, list = false }) {
   const cat = getCategory(product.category);
   const slug = product.slug;
@@ -14,14 +21,15 @@ export default function ProductCard({ product, list = false }) {
     e.preventDefault();
     e.stopPropagation();
 
+    const prices = getPrice(product);
     addBuy({
       productId: product.id,
       name: product.name,
       slug: product.slug,
       category: product.category,
       image: product.image || product.images?.[0]?.image_url || "",
-      price: Number(product.base_price || product.price || 0),
-      mrp: Number(product.base_price || product.price || 0),
+      price: prices.selling,
+      mrp: prices.mrp,
       quantity: 1,
       brand: product.brand || cat?.name || "SSS",
       variationKey: product.subcategory || "default",
@@ -60,8 +68,8 @@ export default function ProductCard({ product, list = false }) {
             In Stock
           </span>
         )}
-        <div className="mt-auto pt-4 flex items-center justify-between">
-          <span className="text-sm font-semibold text-primary">{product.base_price ? `₹${product.base_price}` : "Quote on request"}{product.pack_size ? <span className="ml-2 text-xs font-normal text-muted-foreground">· {product.pack_size}</span> : null}</span>
+        <div className="mt-auto flex items-end justify-between gap-3 pt-4">
+          <PriceDisplay product={product} />
           <button type="button" onClick={handleAddToCart} className="inline-flex items-center gap-1 rounded-md bg-accent/10 px-2.5 py-1.5 text-[10px] font-semibold text-accent hover:bg-accent hover:text-primary transition-colors">
             <ShoppingCart className="h-3 w-3" /> {list ? "Add to quote/cart" : "Add"}
           </button>
@@ -72,5 +80,18 @@ export default function ProductCard({ product, list = false }) {
         </div>
       </div>
     </Link>
+  );
+}
+
+function PriceDisplay({ product }) {
+  const { mrp, selling } = getPrice(product);
+  const discount = discountPercent(mrp, selling);
+  if (!selling) return <span className="text-sm font-semibold text-primary">Quote on request</span>;
+  return (
+    <span className="flex flex-wrap items-center gap-1.5 text-sm">
+      <strong className="text-primary">₹{selling.toLocaleString("en-IN")}</strong>
+      {discount > 0 && <><span className="text-xs text-muted-foreground line-through">₹{mrp.toLocaleString("en-IN")}</span><span className="text-[10px] font-bold text-emerald-700">{discount}% less</span></>}
+      {product.pack_size ? <span className="text-xs font-normal text-muted-foreground">· {product.pack_size}</span> : null}
+    </span>
   );
 }

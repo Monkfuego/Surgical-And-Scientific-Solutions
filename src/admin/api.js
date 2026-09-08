@@ -324,6 +324,25 @@ async function apiFetch(endpoint, options = {}) {
   }
 }
 
+function uploadWithProgress(endpoint, body, onProgress, headers = {}) {
+  return new Promise((resolve, reject) => {
+    const request = new XMLHttpRequest();
+    request.open('POST', `${API_BASE_URL}${endpoint}`);
+    Object.entries(headers).forEach(([key, value]) => request.setRequestHeader(key, value));
+    request.upload.onprogress = (event) => {
+      if (event.lengthComputable) onProgress?.(Math.round((event.loaded / event.total) * 100));
+    };
+    request.onload = () => {
+      let payload = {};
+      try { payload = JSON.parse(request.responseText || '{}'); } catch { payload = {}; }
+      if (request.status >= 200 && request.status < 300) resolve(payload);
+      else reject(new Error(payload.message || 'Upload failed'));
+    };
+    request.onerror = () => reject(new Error('Upload failed'));
+    request.send(body);
+  });
+}
+
 export const suppliersAPI = {
   getAll: (page = 1, limit = 20, search = '') =>
     apiFetch(`/admin/suppliers?page=${page}&limit=${limit}&q=${search}`),
@@ -354,10 +373,10 @@ export const dashboardAPI = {
 
 export const settingsAPI = {
   getPublic: () => apiFetch('/settings/public'),
-  uploadBrochure: (file) => {
+  uploadBrochure: (file, onProgress) => {
     const body = new FormData();
     body.append('brochure', file);
-    return apiFetch('/settings/admin/brochure', { method: 'POST', body });
+    return uploadWithProgress('/settings/admin/brochure', body, onProgress, getToken() ? { Authorization: `Bearer ${getToken()}` } : {});
   },
 };
 
@@ -427,7 +446,7 @@ export const productsAPI = {
       method: 'DELETE',
     }),
 
-  uploadImages: (productId, files) => {
+  uploadImages: (productId, files, onProgress) => {
     const formData = new FormData();
     files.forEach((file) => {
       formData.append('images', file);
@@ -439,20 +458,8 @@ export const productsAPI = {
       headers.Authorization = `Bearer ${token}`;
     }
 
-    return fetch(`${API_BASE_URL}/admin/products/${productId}/images`, {
-      method: 'POST',
-      headers,
-      body: formData,
-    }).then(async (res) => {
-      if (!res.ok) {
-        const error = await res.json().catch(() => ({}));
-        throw new Error(error.message || 'Upload failed');
-      }
-      return res.json();
-    }).catch((error) => {
-      if (token) {
-        throw error;
-      }
+    return uploadWithProgress(`/admin/products/${productId}/images`, formData, onProgress, headers).catch((error) => {
+      if (token) throw error;
       const currentProducts = readStorage(STORAGE_KEYS.products, DEFAULT_PRODUCTS);
       const updatedProducts = currentProducts.map((product) =>
         product.id === productId

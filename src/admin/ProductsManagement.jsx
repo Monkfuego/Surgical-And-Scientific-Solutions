@@ -84,6 +84,8 @@ export function ProductsManagement() {
     full_description: '',
     pricing_type: 'fixed',
     base_price: '',
+    mrp_price: '',
+    selling_price: '',
     moq_enabled: false,
     moq_quantity: 1,
     stock_quantity: 0,
@@ -99,6 +101,7 @@ export function ProductsManagement() {
   const [newAttribute, setNewAttribute] = useState({ name: '', value: '' });
   const [newTier, setNewTier] = useState({ min_qty: '', max_qty: '', price: '' });
   const [uploadingImages, setUploadingImages] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(0);
   const [selectedImages, setSelectedImages] = useState([]);
   const [imagePreviews, setImagePreviews] = useState([]);
   const [existingImages, setExistingImages] = useState([]);
@@ -174,6 +177,8 @@ export function ProductsManagement() {
         ...formData,
         slug: formData.slug.trim() || formData.name.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''),
         base_price: formData.base_price ? parseFloat(formData.base_price) : null,
+        mrp_price: formData.mrp_price ? parseFloat(formData.mrp_price) : null,
+        selling_price: formData.selling_price ? parseFloat(formData.selling_price) : null,
         moq_quantity: Number.isFinite(Number(formData.moq_quantity)) ? Number(formData.moq_quantity) : 1,
         stock_quantity: Number.isFinite(Number(formData.stock_quantity)) ? Number(formData.stock_quantity) : 0,
       };
@@ -191,7 +196,8 @@ export function ProductsManagement() {
       const productId = editingId || savedProduct?.id;
       if (selectedImages.length && productId) {
         setUploadingImages(true);
-        await productsAPI.uploadImages(productId, selectedImages);
+        setUploadProgress(0);
+        await productsAPI.uploadImages(productId, selectedImages, setUploadProgress);
         setUploadingImages(false);
       }
       setShowForm(false);
@@ -202,6 +208,7 @@ export function ProductsManagement() {
       fetchData();
     } catch (error) {
       setUploadingImages(false);
+      setUploadProgress(0);
       toast.error(error.message || 'Failed to save product');
     }
   };
@@ -227,6 +234,8 @@ export function ProductsManagement() {
       full_description: fullProduct.full_description || '',
       pricing_type: fullProduct.pricing_type || 'fixed',
       base_price: fullProduct.base_price || '',
+      mrp_price: fullProduct.mrp_price ?? fullProduct.base_price ?? '',
+      selling_price: fullProduct.selling_price ?? fullProduct.base_price ?? '',
       moq_enabled: fullProduct.moq_enabled || false,
       moq_quantity: Number.isFinite(Number(fullProduct.moq_quantity)) ? Number(fullProduct.moq_quantity) : 1,
       stock_quantity: Number.isFinite(Number(fullProduct.stock_quantity)) ? Number(fullProduct.stock_quantity) : 0,
@@ -260,13 +269,15 @@ export function ProductsManagement() {
     if (!files.length) return;
     try {
       setUploadingImages(true);
-      await productsAPI.uploadImages(productId, files);
+      setUploadProgress(0);
+      await productsAPI.uploadImages(productId, files, setUploadProgress);
       toast.success('Images uploaded successfully');
       fetchData();
     } catch (error) {
       toast.error('Failed to upload images');
     } finally {
       setUploadingImages(false);
+      setUploadProgress(0);
     }
   };
 
@@ -324,6 +335,8 @@ export function ProductsManagement() {
       full_description: '',
       pricing_type: 'fixed',
       base_price: '',
+      mrp_price: '',
+      selling_price: '',
       moq_enabled: false,
       moq_quantity: 1,
       stock_quantity: 0,
@@ -463,6 +476,7 @@ export function ProductsManagement() {
           onImageSelection={handleImageSelection}
           onRemoveSelectedImage={removeSelectedImage}
           uploadingImages={uploadingImages}
+          uploadProgress={uploadProgress}
           existingImages={existingImages}
           onDeleteExistingImage={handleDeleteExistingImage}
         />
@@ -588,6 +602,35 @@ function MetricCard({ icon: Icon, label, value, tone }) {
   );
 }
 
+function VariantValueField({ attr, value, onChange }) {
+  const options = (attr.values || []).filter(Boolean);
+  const isColour = /colou?r/i.test(attr.name || '');
+  if (!options.length) {
+    return <Input label={attr.name || 'Attribute'} value={value} onChange={(e) => onChange(e.target.value)} placeholder="Enter a value" />;
+  }
+  return (
+    <FieldLabel label={attr.name || 'Attribute'}>
+      <div className="flex flex-wrap gap-1.5">
+        {options.map((option) => (
+          <button type="button" key={option} onClick={() => onChange(option)} className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-2 text-xs ${value === option ? 'border-accent bg-accent/15 font-semibold text-primary' : 'border-border bg-background text-foreground/70'}`}>
+            {isColour && <span className="h-3 w-3 rounded-full border border-border" style={{ backgroundColor: option.toLowerCase() }} />}
+            {option}
+          </button>
+        ))}
+      </div>
+    </FieldLabel>
+  );
+}
+
+function UploadProgress({ value, label }) {
+  return (
+    <div className="mt-3 rounded-md border border-accent/30 bg-accent/10 p-3">
+      <div className="flex items-center justify-between gap-3 text-xs font-semibold text-primary"><span>{label}</span><span>{value}%</span></div>
+      <div className="mt-2 h-2 overflow-hidden rounded-full bg-background"><div className="h-full rounded-full bg-accent transition-[width] duration-200" style={{ width: `${value}%` }} /></div>
+    </div>
+  );
+}
+
 // Product Form Component
 function ProductForm({
   formData,
@@ -609,6 +652,7 @@ function ProductForm({
   onImageSelection,
   onRemoveSelectedImage,
   uploadingImages,
+  uploadProgress,
   existingImages,
   onDeleteExistingImage,
 }) {
@@ -626,7 +670,7 @@ function ProductForm({
   }));
   const addVariant = () => setFormData((current) => ({
     ...current,
-    variants: [...(current.variants || []), { sku: '', price: '', stock: 0, availability: 'In Stock', image: '', attributes: {} }],
+    variants: [...(current.variants || []), { sku: '', mrp_price: '', selling_price: '', price: '', stock: 0, availability: 'In Stock', image: '', attributes: {} }],
   }));
   const updateVariant = (index, patch) => setFormData((current) => ({
     ...current,
@@ -636,6 +680,18 @@ function ProductForm({
     ...current,
     variants: current.variants.filter((_, i) => i !== index),
   }));
+  const generateVariants = () => {
+    const attributes = (formData.variant_attributes || [])
+      .map((attr) => ({ ...attr, name: attr.name.trim(), values: (attr.values || []).filter(Boolean) }))
+      .filter((attr) => attr.name && attr.values.length);
+    if (!attributes.length) return;
+    const combinations = attributes.reduce((result, attr) => result.flatMap((combination) => attr.values.map((value) => ({ ...combination, [attr.name]: value }))), [{}]);
+    const existing = new Map((formData.variants || []).map((variant) => [JSON.stringify(variant.attributes || {}), variant]));
+    setFormData((current) => ({
+      ...current,
+      variants: combinations.map((attributes) => existing.get(JSON.stringify(attributes)) || { sku: '', mrp_price: '', selling_price: '', price: '', stock: 0, availability: 'In Stock', image: '', attributes }),
+    }));
+  };
   return (
     <div className="rounded-xl border border-border bg-card p-4 shadow-sm max-h-[80vh] overflow-y-auto sm:p-6">
       <h3 className="text-lg font-bold mb-6">
@@ -645,6 +701,10 @@ function ProductForm({
       <form onSubmit={onSubmit} className="space-y-6">
         {/* Basic Info */}
         <div>
+          <label className="mb-4 flex items-start gap-3 rounded-lg border border-accent/30 bg-accent/10 p-4 text-sm font-semibold text-primary">
+            <input type="checkbox" checked={formData.has_variants} onChange={(e) => setFormData({ ...formData, has_variants: e.target.checked, supplier_sku: e.target.checked ? '' : formData.supplier_sku })} />
+            <span><span className="block">This product has variants</span><span className="mt-1 block text-xs font-normal text-muted-foreground">Turn this on before defining SKU, price, stock, colour, size, pack size, or any other option combinations.</span></span>
+          </label>
           <h4 className="font-semibold text-gray-900 mb-4">Basic Information</h4>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Input
@@ -692,11 +752,11 @@ function ProductForm({
               ))}
             </select>
             </FieldLabel>
-            <Input
-              label="Supplier SKU"
+            {!formData.has_variants && <Input
+              label="Product SKU"
               value={formData.supplier_sku}
               onChange={(e) => setFormData({ ...formData, supplier_sku: e.target.value })}
-            />
+            />}
           </div>
         </div>
 
@@ -741,15 +801,14 @@ function ProductForm({
               </select>
             </div>
 
-            {formData.pricing_type === 'fixed' && (
-              <Input
-                label="Base Price"
-                type="number"
-                step="0.01"
-                value={formData.base_price}
-                onChange={(e) => setFormData({ ...formData, base_price: e.target.value })}
-              />
-            )}
+            {!formData.has_variants ? (
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <Input label="MRP" type="number" min="0" step="0.01" value={formData.mrp_price} onChange={(e) => setFormData({ ...formData, mrp_price: e.target.value, base_price: e.target.value })} />
+                  <Input label="SSS Price" type="number" min="0" step="0.01" value={formData.selling_price} onChange={(e) => setFormData({ ...formData, selling_price: e.target.value, base_price: e.target.value })} />
+                </div>
+              ) : (
+                <p className="rounded-lg bg-muted/50 p-3 text-sm text-muted-foreground">Prices are defined separately for each variant below.</p>
+              )}
           </div>
 
           {/* MOQ Toggle */}
@@ -792,7 +851,7 @@ function ProductForm({
                   onChange={(e) => setNewTier({ ...newTier, max_qty: e.target.value })}
                 />
                 <Input
-                  label="Price"
+                  label="SSS Price"
                   type="number"
                   step="0.01"
                   value={newTier.price}
@@ -806,6 +865,9 @@ function ProductForm({
               >
                 Add Tier
               </Button>
+              <p className="mb-3 text-xs text-blue-800">
+                Suggestion: use progressively lower SSS prices for larger quantities, for example 1–9 at the standard price, 10–49 with a small reduction, and 50+ with your best institutional rate. Customers will see the next quantity threshold beside the tier price.
+              </p>
               {formData.pricing_tiers.map((tier, idx) => (
                 <div key={idx} className="flex justify-between items-center bg-white p-2 mb-2 rounded">
                   <span>
@@ -917,6 +979,7 @@ function ProductForm({
                       Primary
                     </span>
                   )}
+                  {uploadingImages && <UploadProgress value={uploadProgress} label="Uploading product images" />}
                 </div>
               ))}
             </div>
@@ -925,10 +988,6 @@ function ProductForm({
 
         {/* Attributes (Custom Fields) */}
         <div className="rounded-lg border border-border bg-muted/30 p-4">
-          <label className="flex items-center gap-2 text-sm font-semibold text-primary">
-            <input type="checkbox" checked={formData.has_variants} onChange={(e) => setFormData({ ...formData, has_variants: e.target.checked })} />
-            This product has variants
-          </label>
           {formData.has_variants && (
             <div className="mt-4 space-y-4">
               <div className="flex items-center justify-between"><h4 className="font-semibold">Variant attributes</h4><Button type="button" onClick={addVariantAttribute}>Add attribute</Button></div>
@@ -941,7 +1000,8 @@ function ProductForm({
                   </button>
                 </div>
               ))}
-              <div className="flex items-center justify-between"><h4 className="font-semibold">Variant rows</h4><Button type="button" onClick={addVariant}>Add variant</Button></div>
+              <div className="flex flex-wrap items-center justify-between gap-2"><h4 className="font-semibold">Variant combinations</h4><div className="flex gap-2"><Button type="button" onClick={generateVariants} className="bg-accent text-primary hover:bg-accent/90">Generate combinations</Button><Button type="button" onClick={addVariant}>Add custom variant</Button></div></div>
+              <p className="text-xs text-muted-foreground">Define options such as Size = Small, Medium and Colour = Red, Green, Blue, then generate every combination. You can still edit or remove individual combinations.</p>
               {(formData.variants || []).map((variant, index) => (
                 <div key={index} className="rounded border border-border bg-background p-3">
                   <div className="mb-2 flex justify-end">
@@ -949,15 +1009,16 @@ function ProductForm({
                       <Trash2 size={14} /> Remove
                     </button>
                   </div>
-                  <div className="grid grid-cols-2 gap-2 md:grid-cols-5">
+                  <div className="grid grid-cols-2 gap-2 md:grid-cols-6">
                     <Input label="SKU" value={variant.sku} onChange={(e) => updateVariant(index, { sku: e.target.value })} />
-                    <Input label="Price" type="number" value={variant.price} onChange={(e) => updateVariant(index, { price: e.target.value })} />
+                    <Input label="MRP" type="number" min="0" step="0.01" value={variant.mrp_price ?? ''} onChange={(e) => updateVariant(index, { mrp_price: e.target.value, mrp: e.target.value })} />
+                    <Input label="SSS Price" type="number" min="0" step="0.01" value={variant.selling_price ?? variant.price ?? ''} onChange={(e) => updateVariant(index, { selling_price: e.target.value, price: e.target.value })} />
                     <Input label="Stock" type="number" value={variant.stock} onChange={(e) => updateVariant(index, { stock: e.target.value })} />
                     <FieldLabel htmlFor={`variant-availability-${index}`} label="Availability"><select id={`variant-availability-${index}`} value={variant.availability} onChange={(e) => updateVariant(index, { availability: e.target.value })}><option>In Stock</option><option>Out of Stock</option><option>Limited</option></select></FieldLabel>
                     <Input label="Image URL (optional)" value={variant.image} onChange={(e) => updateVariant(index, { image: e.target.value })} />
                   </div>
                   <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
-                    {(formData.variant_attributes || []).map((attr) => <Input key={attr.name} label={attr.name || 'Attribute'} value={variant.attributes?.[attr.name] || ''} onChange={(e) => updateVariant(index, { attributes: { ...(variant.attributes || {}), [attr.name]: e.target.value } })} />)}
+                    {(formData.variant_attributes || []).map((attr) => <VariantValueField key={attr.name || `attribute-${index}`} attr={attr} value={variant.attributes?.[attr.name] || ''} onChange={(value) => updateVariant(index, { attributes: { ...(variant.attributes || {}), [attr.name]: value } })} />)}
                   </div>
                 </div>
               ))}

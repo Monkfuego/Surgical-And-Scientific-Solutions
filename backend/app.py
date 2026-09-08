@@ -124,6 +124,8 @@ def create_app(config_name=None):
             ('has_variants', 'BOOLEAN DEFAULT FALSE'),
             ('variant_attributes', 'JSON'),
             ('variants', 'JSON'),
+            ('mrp_price', 'FLOAT'),
+            ('selling_price', 'FLOAT'),
         ):
             if name not in product_columns:
                 db.session.execute(db.text(f'ALTER TABLE products ADD COLUMN {name} {definition}'))

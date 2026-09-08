@@ -21,6 +21,12 @@ const attributeEntries = (attributes) => {
     .filter(([name, value]) => name && value);
 };
 
+const priceValues = (product, variant) => {
+  const mrp = Number(variant?.mrp_price ?? variant?.mrp ?? product.mrp_price ?? product.base_price ?? product.price ?? 0);
+  const selling = Number(variant?.selling_price ?? variant?.price ?? product.selling_price ?? product.base_price ?? product.price ?? 0);
+  return { mrp, selling, discount: mrp > selling && mrp > 0 ? Math.round(((mrp - selling) / mrp) * 100) : 0 };
+};
+
 export default function ProductDetail() {
   const { slug } = useParams();
   const { data: products = [], isLoading } = useProducts();
@@ -79,14 +85,15 @@ export default function ProductDetail() {
     .sort((a, b) => b.score - a.score).slice(0, 4).map(({ p }) => p);
 
   const handleAddToCart = () => {
+    const prices = priceValues(product, selectedVariant);
     addBuy({
       productId: product.id,
       name: product.name,
       slug: product.slug,
       category: product.category,
       image: selectedVariant?.image || product.image || galleryImages[0] || "",
-      price: Number(selectedVariant?.price ?? product.base_price ?? product.price ?? 0),
-      mrp: Number(selectedVariant?.price ?? product.base_price ?? product.price ?? 0),
+      price: prices.selling,
+      mrp: prices.mrp,
       quantity: 1,
       brand: product.brand || cat?.name || "SSS",
       variationKey: selectedVariant?.sku || product.subcategory || "default",
@@ -142,9 +149,23 @@ export default function ProductDetail() {
             {product.pack_size && <FactRow label="Pack Size" value={product.pack_size} />}
             {product.unit && <FactRow label="Unit" value={product.unit} />}
             <FactRow label="SKU" value={selectedVariant?.sku || product.supplier_sku} />
-            <FactRow label="Price" value={(selectedVariant?.price ?? product.base_price) ? `₹${selectedVariant?.price ?? product.base_price}` : "Quote on request"} />
+            <PriceFactRow product={product} variant={selectedVariant} />
             <FactRow label="Availability" value={selectedVariant?.availability || product.availability} highlight />
           </div>
+          {product.pricing_tiers?.length > 0 && (
+            <div className="mt-4 rounded-lg border border-accent/30 bg-accent/10 p-4">
+              <p className="text-xs font-semibold uppercase tracking-wide text-primary">Bulk pricing</p>
+              <p className="mt-1 text-xs text-muted-foreground">Unlock better SSS prices at these quantity levels.</p>
+              <div className="mt-3 space-y-2">
+                {product.pricing_tiers.map((tier) => (
+                  <div key={`${tier.min_qty}-${tier.max_qty || "plus"}`} className="flex items-center justify-between gap-3 text-sm">
+                    <span className="text-muted-foreground">{tier.min_qty}{tier.max_qty ? `–${tier.max_qty}` : "+"} units</span>
+                    <strong className="text-primary">₹{Number(tier.price).toLocaleString("en-IN")}</strong>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
 
           <div className="mt-6 flex flex-col sm:flex-row gap-3">
             <button onClick={handleAddToCart} className="flex-1 inline-flex items-center justify-center gap-2 rounded-md bg-primary px-6 py-3.5 text-sm font-semibold text-primary-foreground hover:bg-primary/90 transition-colors">
@@ -279,6 +300,20 @@ export default function ProductDetail() {
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+function PriceFactRow({ product, variant }) {
+  const { mrp, selling, discount } = priceValues(product, variant);
+  if (!selling) return <FactRow label="Price" value="Quote on request" />;
+  return (
+    <div className="flex items-center justify-between gap-4 px-4 py-3">
+      <span className="text-sm text-muted-foreground">Price</span>
+      <span className="flex flex-wrap items-center justify-end gap-2 text-sm">
+        <strong className="text-primary">₹{selling.toLocaleString("en-IN")}</strong>
+        {discount > 0 && <><span className="text-muted-foreground line-through">₹{mrp.toLocaleString("en-IN")}</span><span className="font-semibold text-emerald-700">{discount}% less</span></>}
+      </span>
     </div>
   );
 }

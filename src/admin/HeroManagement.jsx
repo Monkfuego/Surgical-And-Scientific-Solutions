@@ -9,6 +9,8 @@ const REQUIRED_DIMENSIONS = "Recommended: 1800 × 700 px (minimum 16:6 ratio)";
 export function HeroManagement() {
   const [images, setImages] = useState([]);
   const [url, setUrl] = useState("");
+  const [uploadProgress, setUploadProgress] = useState(0);
+  const [uploading, setUploading] = useState(false);
 
   useEffect(() => setImages(getHeroImages()), []);
 
@@ -27,7 +29,16 @@ export function HeroManagement() {
   const uploadImage = (event) => {
     const file = event.target.files?.[0];
     if (!file) return;
+    setUploading(true);
+    setUploadProgress(0);
     const reader = new FileReader();
+    reader.onprogress = (progressEvent) => {
+      if (progressEvent.lengthComputable) setUploadProgress(Math.round((progressEvent.loaded / progressEvent.total) * 70));
+    };
+    reader.onerror = () => {
+      setUploading(false);
+      setUploadProgress(0);
+    };
     reader.onload = () => {
       const source = new window.Image();
       source.onload = () => {
@@ -40,7 +51,12 @@ export function HeroManagement() {
         canvas.height = 675;
         const context = canvas.getContext("2d");
         context.drawImage(source, (source.width - cropWidth) / 2, (source.height - cropHeight) / 2, cropWidth, cropHeight, 0, 0, canvas.width, canvas.height);
+        setUploadProgress(100);
         persist([...images, { id: `hero-${Date.now()}`, url: canvas.toDataURL("image/jpeg", 0.86), alt: file.name }]);
+        window.setTimeout(() => {
+          setUploading(false);
+          setUploadProgress(0);
+        }, 350);
       };
       source.src = String(reader.result);
     };
@@ -64,11 +80,12 @@ export function HeroManagement() {
         </form>
         <div>
           <label htmlFor="hero-image-upload" className="flex h-9 cursor-pointer items-center justify-center gap-2 rounded-md bg-accent px-4 text-sm font-semibold text-primary hover:bg-accent/90 sm:mt-7">
-            <ImagePlus size={16} /> Upload image
+            <ImagePlus size={16} /> {uploading ? `Processing ${uploadProgress}%` : "Upload image"}
           </label>
-          <input id="hero-image-upload" type="file" accept="image/*" onChange={uploadImage} className="sr-only" />
+          <input id="hero-image-upload" type="file" accept="image/*" onChange={uploadImage} disabled={uploading} className="sr-only" />
         </div>
       </div>
+      {uploading && <div className="h-2 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-accent transition-[width] duration-200" style={{ width: `${uploadProgress}%` }} /></div>}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {images.map((image, index) => (
           <div key={image.id} className="overflow-hidden rounded-xl border border-border bg-card shadow-sm">

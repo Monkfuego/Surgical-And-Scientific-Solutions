@@ -51,6 +51,12 @@ The API will be available at `http://localhost:5000/api/v1`
 - `GET /api/v1/products/:slug` - Get product by slug
 - `POST /api/v1/products` - Create product (admin only)
 
+Products expose `mrp_price` and `selling_price`; `base_price` remains as a
+legacy compatibility alias for the SSS selling price. Variant products store
+the same two prices, SKU, stock, availability, image, and flexible attribute
+values inside each variant combination. Variant attributes can be combined
+freely, such as Size × Colour, and the admin UI can generate the combinations.
+
 ### Categories
 - `GET /api/v1/categories` - Get all categories
 - `GET /api/v1/categories/:slug` - Get category by slug

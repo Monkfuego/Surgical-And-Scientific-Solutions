@@ -140,6 +140,8 @@ class Product(db.Model):
     # Pricing - Flexible
     pricing_type = db.Column(db.String(20), default='fixed')  # fixed or tiered
     base_price = db.Column(db.Float)  # Used when pricing_type = 'fixed'
+    mrp_price = db.Column(db.Float)
+    selling_price = db.Column(db.Float)
     
     # MOQ
     moq_enabled = db.Column(db.Boolean, default=False)
@@ -179,6 +181,8 @@ class Product(db.Model):
             'full_description': self.full_description,
             'pricing_type': self.pricing_type,
             'base_price': self.base_price,
+            'mrp_price': self.mrp_price if self.mrp_price is not None else self.base_price,
+            'selling_price': self.selling_price if self.selling_price is not None else self.base_price,
             'moq_enabled': self.moq_enabled,
             'moq_quantity': self.moq_quantity,
             'stock_quantity': self.stock_quantity,
