@@ -1,6 +1,6 @@
 # Surgical And Scientific Solutions
   
-Medical, surgical, and laboratory supplies storefront with a React/Vite frontend, Flask API, Supabase PostgreSQL database, Cloudinary media storage, and Gmail email delivery.
+Medical, surgical, and laboratory supplies storefront with a React/Vite frontend, Flask API, Supabase PostgreSQL database, Cloudinary media storage, and Gmail email delivery. 
 
 **Production:** https://surgical-and-scientific-solutions-r.vercel.app
 
